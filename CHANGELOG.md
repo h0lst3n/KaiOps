@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.1.1
+
+- Updated the GitHub Actions workflow to pin `setup-uv` v10.4.2, which bundles the SHA-256 checksum for uv 0.13.12 on Linux x86_64. CI continues to require checksum verification.
+
 ## v0.1.0
 
 Initial public release.

@@ -10,7 +10,7 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 
 class Settings(BaseSettings):
     app_name: str = "Engineering Ops Agent"
-    app_version: str = "0.1.0"
+    app_version: str = "0.1.1"
     debug: bool = False
     environment: Environment = Environment.DEVELOPMENT
     openai_api_key: SecretStr | None = None
