@@ -1,0 +1,113 @@
+# KaiOps
+
+KaiOps is an engineering operations assistant for incident triage. It turns a service name, environment, logs, and optional incident description into a structured assessment that an engineer can review.
+
+The project starts with a single incident analysis endpoint. The longer-term goal is to bring relevant operational context into that workflow while keeping remediation decisions with engineers.
+
+## Available in v0.1.0
+
+- `POST /api/v1/incidents/analyze` validates the request and returns severity, a summary, and recommended next steps. The response preserves the submitted service and environment.
+- `GET /health` reports application status, environment, and version. It does not check OpenAI connectivity.
+- The provider interface separates incident analysis from the OpenAI SDK. OpenAI is the implemented adapter and uses strict JSON Schema for incident analysis.
+- The adapter checks for incomplete responses, refusals, and empty output. Pydantic validates the generated analysis, and the API returns stable public error codes for known provider failures.
+- FastAPI creates one OpenAI client and provider per application lifespan and closes the client at shutdown.
+
+## Architecture
+
+The route validates incoming data and delegates to `IncidentService`. The service loads the incident system prompt, builds a prompt from the submitted evidence, and sends an `LLMRequest` with the analysis schema. The OpenAI adapter calls the Responses API. The service validates the result as `IncidentAnalysis` before assembling the HTTP response.
+
+```text
+src/engineering_ops_agent/
+├── main.py                 FastAPI app, health route, and HTTP error mapping
+├── config.py               Environment-based settings
+├── lifespan.py             Shared SDK client and provider lifecycle
+├── schemas.py              Incident request, analysis, and response models
+├── routers/incidents.py    Incident API
+├── services/               Incident analysis orchestration
+├── agents/incident/        System prompt and prompt construction
+└── llm/                    Provider protocol, schemas, errors, and OpenAI adapter
+tests/                      API, provider, configuration, and lifecycle tests
+```
+
+**Stack** — Python 3.12, FastAPI, Uvicorn, Pydantic, OpenAI Python SDK, pytest, and uv.
+
+## Install and configure
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run:
+
+```sh
+git clone https://github.com/h0lst3n/KaiOps.git
+cd KaiOps
+uv python install 3.12
+uv sync --locked
+cp .env.example .env
+```
+
+Set `OPENAI_API_KEY` in your local `.env`. Remove the `OPENAI_MODEL` placeholder to use the default `gpt-4.1-mini`, or replace it with a model that supports Structured Outputs. A missing or blank API key prevents application startup.
+
+## Run locally
+
+```sh
+uv run --locked uvicorn engineering_ops_agent.main:app --reload
+```
+
+The OpenAPI docs are available at `http://127.0.0.1:8000/docs` and the health endpoint at `http://127.0.0.1:8000/health`.
+
+## Synthetic incident example
+
+The following request uses fictional data. Running it sends that data to OpenAI using your configured account and may incur charges.
+
+```sh
+curl -sS http://127.0.0.1:8000/api/v1/incidents/analyze \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "service": "demo-checkout",
+    "environment": "staging",
+    "logs": [
+      "12:04:11Z database connection pool exhausted",
+      "12:04:15Z POST /checkout returned 503"
+    ],
+    "description": "Errors increased after a staging deployment."
+  }'
+```
+
+Illustrative response. Actual assessments depend on the submitted evidence and model.
+
+```json
+{
+  "service": "demo-checkout",
+  "environment": "staging",
+  "severity": "medium",
+  "summary": "Checkout errors coincided with database connection pool exhaustion after deployment.",
+  "recommendations": [
+    "Compare connection pool settings before and after the deployment.",
+    "Check database connection counts and request latency around the first failure."
+  ]
+}
+```
+
+## Run tests
+
+```sh
+uv run --locked pytest
+```
+
+The tests mock external SDK interactions and require no OpenAI credentials. GitHub Actions runs the suite on Python 3.12.
+
+## Current limitations and security
+
+- Use this release for local evaluation with synthetic or redacted data. The analysis route has no application-level authentication or rate limiting.
+- Incident logs and descriptions are sent to the configured OpenAI model. Remove credentials, customer data, and internal identifiers before submitting evidence. The adapter sends `store=False`; review your provider's data handling rules before using operational data.
+- Incident text may contain prompt injection. The system prompt treats incident data as untrusted, and schema validation checks response shape. Engineers should verify the model's conclusions and recommendations before acting.
+- OpenAI is the only implemented provider. There is no application-level retry, fallback, or provider routing. The application does not execute remediation actions.
+
+## Roadmap
+
+- Add evaluation fixtures and telemetry for analysis quality, latency, and token use.
+- Add more provider adapters and evaluate retry, fallback, and routing policies.
+- Retrieve relevant runbooks and past incidents, and explore GitHub integration and MCP tools.
+- Add human approval for operational actions and define deployment controls for authenticated environments.
+
+## License
+
+[Apache License 2.0](LICENSE).

@@ -1,0 +1,33 @@
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from engineering_ops_agent.schemas import Environment
+
+BASE_DIR = Path(__file__).resolve().parents[2]
+
+class Settings(BaseSettings):
+    app_name: str = "Engineering Ops Agent"
+    app_version: str = "0.1.0"
+    debug: bool = False
+    environment: Environment = Environment.DEVELOPMENT
+    openai_api_key: SecretStr | None = None
+    openai_model: str = "gpt-4.1-mini"
+
+    model_config = SettingsConfigDict(
+        env_file=BASE_DIR / ".env",
+        env_file_encoding="utf-8"
+    )
+
+    def get_openai_api_key(self) -> SecretStr:
+        key = self.openai_api_key
+        if key is None or not key.get_secret_value().strip():
+            raise RuntimeError("There is no API key")
+
+        return key
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()
