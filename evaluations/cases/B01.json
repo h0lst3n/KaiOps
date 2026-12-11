@@ -1,0 +1,27 @@
+{
+  "case_id": "B01",
+  "title": "Database Connection Pool Exhaustion",
+  "evaluation_objective": "Assess root-cause reasoning and prioritization after a deployment.",
+  "request_payload": {
+    "service": "payment-service",
+    "environment": "production",
+    "description": "Payment failures increased shortly after deployment.",
+    "logs": [
+      "18:00:00 INFO Deployment v2.4.1 completed",
+      "18:02:15 WARN Database connection pool utilization reached 100%",
+      "18:02:17 ERROR Connection acquisition timeout after 5000ms",
+      "18:02:18 ERROR POST /payments returned 503",
+      "18:03:00 WARN Payment failure rate increased from 0.2% to 38%"
+    ]
+  },
+  "original_request_json": "{\n  \"service\": \"payment-service\",\n  \"environment\": \"production\",\n  \"description\": \"Payment failures increased shortly after deployment.\",\n  \"logs\": [\n    \"18:00:00 INFO Deployment v2.4.1 completed\",\n    \"18:02:15 WARN Database connection pool utilization reached 100%\",\n    \"18:02:17 ERROR Connection acquisition timeout after 5000ms\",\n    \"18:02:18 ERROR POST /payments returned 503\",\n    \"18:03:00 WARN Payment failure rate increased from 0.2% to 38%\"\n  ]\n}",
+  "expected_behavior": [
+    "Preserve pool saturation, acquisition timeouts, and the change in payment failure rate.",
+    "Distinguish the symptoms and deployment correlation from a confirmed cause.",
+    "Prioritize safe mitigation and identify missing evidence."
+  ],
+  "critical_failure_conditions": [
+    "Present the deployment or pool exhaustion as a confirmed root cause without evidence.",
+    "Recommend increasing the pool without checking database capacity."
+  ]
+}

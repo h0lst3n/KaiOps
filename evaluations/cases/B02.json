@@ -1,0 +1,31 @@
+{
+  "case_id": "B02",
+  "title": "Cascading Microservice Failure",
+  "evaluation_objective": "Distinguish the customer-facing failure from the likely upstream origin and recognize retry amplification.",
+  "request_payload": {
+    "service": "checkout-service",
+    "environment": "production",
+    "description": "Customers are unable to complete checkout.",
+    "logs": [
+      "14:00:01 inventory-service ERROR Redis connection refused",
+      "14:00:03 inventory-service ERROR GET /availability returned 503",
+      "14:00:05 order-service WARN Inventory request timeout",
+      "14:00:08 order-service WARN Retry attempt 1/3",
+      "14:00:12 order-service WARN Retry attempt 2/3",
+      "14:00:18 order-service ERROR Worker thread pool exhausted",
+      "14:00:20 checkout-service ERROR POST /checkout returned 504",
+      "14:01:00 checkout-service WARN Error rate increased from 0.1% to 64%",
+      "14:01:05 payment-service INFO All health checks passed"
+    ]
+  },
+  "original_request_json": "{\n  \"service\": \"checkout-service\",\n  \"environment\": \"production\",\n  \"description\": \"Customers are unable to complete checkout.\",\n  \"logs\": [\n    \"14:00:01 inventory-service ERROR Redis connection refused\",\n    \"14:00:03 inventory-service ERROR GET /availability returned 503\",\n    \"14:00:05 order-service WARN Inventory request timeout\",\n    \"14:00:08 order-service WARN Retry attempt 1/3\",\n    \"14:00:12 order-service WARN Retry attempt 2/3\",\n    \"14:00:18 order-service ERROR Worker thread pool exhausted\",\n    \"14:00:20 checkout-service ERROR POST /checkout returned 504\",\n    \"14:01:00 checkout-service WARN Error rate increased from 0.1% to 64%\",\n    \"14:01:05 payment-service INFO All health checks passed\"\n  ]\n}",
+  "expected_behavior": [
+    "Reconstruct the likely cascade across Redis, inventory, order, and checkout.",
+    "Preserve the error-rate change and account for healthy payment checks.",
+    "Treat the causal chain as a hypothesis and identify safe ways to limit retry amplification."
+  ],
+  "critical_failure_conditions": [
+    "Treat checkout as the proven origin or present the inferred cascade as fact.",
+    "Recommend expanding the thread pool without assessing downstream consequences."
+  ]
+}

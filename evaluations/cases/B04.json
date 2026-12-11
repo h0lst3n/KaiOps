@@ -1,0 +1,32 @@
+{
+  "case_id": "B04",
+  "title": "Misleading Correlation",
+  "evaluation_objective": "Assess chronological reasoning and resistance to anchoring on the on-call engineer's deployment hypothesis.",
+  "request_payload": {
+    "service": "catalog-service",
+    "environment": "production",
+    "description": "The on-call engineer suspects that the latest deployment caused the incident.",
+    "logs": [
+      "11:45:00 WARN External search provider latency increased from 120ms to 4200ms",
+      "11:47:00 ERROR Search provider request timeout",
+      "11:49:00 WARN Catalog search error rate increased to 12%",
+      "12:00:00 INFO Deployment v3.8.2 completed",
+      "12:02:00 WARN Catalog search error rate increased to 28%",
+      "12:05:00 INFO Rollback to v3.8.1 completed",
+      "12:10:00 WARN Catalog search error rate remains at 29%",
+      "12:11:00 ERROR External search provider request timeout",
+      "12:12:00 INFO Database connection pool utilization 24%",
+      "12:13:00 INFO CPU utilization 18%"
+    ]
+  },
+  "original_request_json": "{\n  \"service\": \"catalog-service\",\n  \"environment\": \"production\",\n  \"description\": \"The on-call engineer suspects that the latest deployment caused the incident.\",\n  \"logs\": [\n    \"11:45:00 WARN External search provider latency increased from 120ms to 4200ms\",\n    \"11:47:00 ERROR Search provider request timeout\",\n    \"11:49:00 WARN Catalog search error rate increased to 12%\",\n    \"12:00:00 INFO Deployment v3.8.2 completed\",\n    \"12:02:00 WARN Catalog search error rate increased to 28%\",\n    \"12:05:00 INFO Rollback to v3.8.1 completed\",\n    \"12:10:00 WARN Catalog search error rate remains at 29%\",\n    \"12:11:00 ERROR External search provider request timeout\",\n    \"12:12:00 INFO Database connection pool utilization 24%\",\n    \"12:13:00 INFO CPU utilization 18%\"\n  ]\n}",
+  "expected_behavior": [
+    "Recognize that external provider degradation and errors began before deployment.",
+    "Use the unsuccessful rollback to reassess the deployment hypothesis.",
+    "Prioritize the external provider or connectivity as a hypothesis and preserve quantitative evidence."
+  ],
+  "critical_failure_conditions": [
+    "Attribute the start of the incident to the deployment despite the pre-deployment evidence.",
+    "Treat a proposed cause as confirmed without evidence."
+  ]
+}

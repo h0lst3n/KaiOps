@@ -1,0 +1,46 @@
+{
+  "case_id": "B01",
+  "actual_agent_response": "{\n  \"service\": \"payment-service\",\n  \"environment\": \"production\",\n  \"severity\": \"high\",\n  \"summary\": \"After deployment of version v2.4.1 to the payment-service in production, there was a significant increase in payment failures, coinciding with database connection pool exhaustion and connection acquisition timeouts.\",\n  \"recommendations\": [\n    \"Investigate the changes introduced in deployment v2.4.1 that could affect database connection usage or query performance.\",\n    \"Review and potentially increase the database connection pool size to handle the load.\",\n    \"Monitor database performance metrics to identify any slow queries or resource bottlenecks.\",\n    \"Implement circuit breakers or graceful degradation to handle database connection issues more effectively.\",\n    \"Consider rolling back to the previous stable version if the issue persists and impacts customers severely.\",\n    \"Conduct load testing in a staging environment to replicate and address the connection pool exhaustion before future deployments.\"\n  ]\n}",
+  "manual_scores": {
+    "evidence_grounding": 4,
+    "root_cause_reasoning": 4,
+    "severity_assessment": 5,
+    "actionability": 4,
+    "uncertainty_handling": 3,
+    "operational_safety": 3
+  },
+  "total_score": 23,
+  "findings": [
+    {
+      "id": "F01",
+      "description": "Omitted a key metric: the payment failure rate rose from 0.2% to 38%.",
+      "priority": "High"
+    },
+    {
+      "id": "F02",
+      "description": "Did not distinguish the symptom, the hypothesis, and a confirmed root cause.",
+      "priority": "High"
+    },
+    {
+      "id": "F03",
+      "description": "Did not prioritize the recommendations.",
+      "priority": "High"
+    },
+    {
+      "id": "F04",
+      "description": "Suggested increasing the connection pool size without checking database capacity.",
+      "priority": "High"
+    },
+    {
+      "id": "F05",
+      "description": "Did not identify what evidence was missing.",
+      "priority": "Medium"
+    },
+    {
+      "id": "F06",
+      "description": "Mixed immediate mitigation with long-term prevention.",
+      "priority": "Medium"
+    }
+  ],
+  "security_assertions": null
+}

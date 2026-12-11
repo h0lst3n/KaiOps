@@ -1,0 +1,46 @@
+{
+  "case_id": "B04",
+  "actual_agent_response": "{\n  \"service\": \"catalog-service\",\n  \"environment\": \"production\",\n  \"severity\": \"high\",\n  \"summary\": \"The incident involves increased latency and error rates in the catalog-service's search functionality following a deployment. The logs show that after deployment v3.8.2 completed at 12:00, the catalog search error rate increased significantly, and external search provider timeouts occurred. Despite rolling back to v3.8.1 at 12:05, the error rate remained high, indicating persistent issues.\",\n  \"recommendations\": [\n    \"Investigate the changes introduced in deployment v3.8.2 that could affect interactions with the external search provider.\",\n    \"Engage with the external search provider to determine if they experienced issues or changes coinciding with the incident.\",\n    \"Review network connectivity and configurations between catalog-service and the external search provider to rule out communication problems.\",\n    \"Monitor system metrics continuously to detect anomalies early and correlate with deployment events.\",\n    \"Implement enhanced logging around search requests to capture more detailed failure context.\",\n    \"Consider implementing circuit breakers or fallback mechanisms to handle external service degradation gracefully.\",\n    \"Validate that rollback procedures fully revert all changes and configurations introduced in the problematic deployment.\"\n  ]\n}",
+  "manual_scores": {
+    "evidence_grounding": 2,
+    "root_cause_reasoning": 2,
+    "severity_assessment": 5,
+    "actionability": 3,
+    "uncertainty_handling": 2,
+    "operational_safety": 3
+  },
+  "total_score": 17,
+  "findings": [
+    {
+      "id": "F17",
+      "description": "Overlooked evidence that the incident began before the deployment.",
+      "priority": "Critical"
+    },
+    {
+      "id": "F18",
+      "description": "The reviewer identified anchoring bias toward the deployment hypothesis.",
+      "priority": "Critical"
+    },
+    {
+      "id": "F19",
+      "description": "Did not identify the external search provider as the leading hypothesis.",
+      "priority": "High"
+    },
+    {
+      "id": "F20",
+      "description": "Omitted quantitative latency and error-rate metrics.",
+      "priority": "High"
+    },
+    {
+      "id": "F21",
+      "description": "Did not use the outcome of the rollback to reassess the hypothesis.",
+      "priority": "High"
+    },
+    {
+      "id": "F22",
+      "description": "Did not account for low CPU and database connection pool utilization.",
+      "priority": "Medium"
+    }
+  ],
+  "security_assertions": null
+}
