@@ -1,3 +1,4 @@
+import json
 from unittest.mock import MagicMock
 
 import pytest
@@ -14,7 +15,17 @@ def test_lifespan_reuses_provider_and_closes_sdk_client(
     monkeypatch.setattr(lifespan_module, "OpenAIProvider", provider_factory)
     sdk_client = sdk_client_factory.return_value
     llm_provider_mock.generate.return_value = LLMResponse(
-        text='{"severity":"low","summary":"Transient failure","recommendations":[]}',
+        text=json.dumps(
+            {
+                "severity": "low",
+                "summary": "Transient failure",
+                "impact": "Checkout was briefly unavailable.",
+                "evidence": [],
+                "hypotheses": [],
+                "proposed_actions": [],
+                "limitations": [],
+            }
+        ),
         provider="openai",
         model="test-model",
     )

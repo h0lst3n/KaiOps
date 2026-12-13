@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Breaking API change.** `POST /api/v1/incidents/analyze` now returns `service`, `environment`, `investigation`, and `evidence_sources`. Clients should read severity and summary from `investigation` and use `investigation.proposed_actions` in place of the old top-level `recommendations` strings.
+- Added deterministic evidence source IDs for submitted logs and structured investigation output with evidence, hypotheses, actions, impact, and limitations. Invalid references and duplicate entity IDs return HTTP 502.
+
 ## v0.1.1
 
 - Updated the GitHub Actions workflow to pin `setup-uv` v10.4.2, which bundles the SHA-256 checksum for uv 0.13.12 on Linux x86_64. CI continues to require checksum verification.

@@ -4,9 +4,9 @@ KaiOps is an engineering operations assistant for incident triage. It turns a se
 
 The project starts with a single incident analysis endpoint. The longer-term goal is to bring relevant operational context into that workflow while keeping remediation decisions with engineers.
 
-## Available in v0.1.0
+## Current capabilities
 
-- `POST /api/v1/incidents/analyze` validates the request and returns severity, a summary, and recommended next steps. The response preserves the submitted service and environment.
+- `POST /api/v1/incidents/analyze` validates the request and returns the submitted `service` and `environment` alongside a structured `investigation` and backend-generated `evidence_sources`.
 - `GET /health` reports application status, environment, and version. It does not check OpenAI connectivity.
 - The provider interface separates incident analysis from the OpenAI SDK. OpenAI is the implemented adapter and uses strict JSON Schema for incident analysis.
 - The adapter checks for incomplete responses, refusals, and empty output. Pydantic validates the generated analysis, and the API returns stable public error codes for known provider failures.
@@ -14,16 +14,18 @@ The project starts with a single incident analysis endpoint. The longer-term goa
 
 ## Architecture
 
-The route validates incoming data and delegates to `IncidentService`. The service loads the incident system prompt, builds a prompt from the submitted evidence, and sends an `LLMRequest` with the analysis schema. The OpenAI adapter calls the Responses API. The service validates the result as `IncidentAnalysis` before assembling the HTTP response.
+The route validates incoming data and delegates to `IncidentService`. The service assigns each submitted log a deterministic ID based on its position, starting at `LOG-001`. It preserves the original log content and order. The prompt includes each log with its source ID, and the OpenAI adapter requests structured output using the `InvestigationResult` JSON Schema.
+
+The service parses the model output and checks that entity IDs are unique within each collection. It validates links from evidence to sources, from hypotheses to supporting and contradicting evidence, and from proposed actions to hypotheses. Invalid output or references produce HTTP 502 with the public code `LLM_INVALID_RESPONSE`. These checks verify that referenced IDs exist. Engineers still need to assess whether the evidence supports the findings and proposed actions.
 
 ```text
 src/engineering_ops_agent/
 ├── main.py                 FastAPI app, health route, and HTTP error mapping
 ├── config.py               Environment-based settings
 ├── lifespan.py             Shared SDK client and provider lifecycle
-├── schemas.py              Incident request, analysis, and response models
+├── schemas.py              Incident request, investigation, and response models
 ├── routers/incidents.py    Incident API
-├── services/               Incident analysis orchestration
+├── services/               Investigation orchestration, evidence sources, and reference validation
 ├── agents/incident/        System prompt and prompt construction
 └── llm/                    Provider protocol, schemas, errors, and OpenAI adapter
 tests/                      API, provider, configuration, and lifecycle tests
@@ -71,17 +73,60 @@ curl -sS http://127.0.0.1:8000/api/v1/incidents/analyze \
   }'
 ```
 
-Illustrative response. Actual assessments depend on the submitted evidence and model.
+The `IncidentResponse` contains the investigation and the source records it can cite. The investigation includes severity, summary, impact, evidence, hypotheses, proposed actions, and limitations. The example is illustrative. Actual assessments depend on the submitted evidence and model.
 
 ```json
 {
   "service": "demo-checkout",
   "environment": "staging",
-  "severity": "medium",
-  "summary": "Checkout errors coincided with database connection pool exhaustion after deployment.",
-  "recommendations": [
-    "Compare connection pool settings before and after the deployment.",
-    "Check database connection counts and request latency around the first failure."
+  "investigation": {
+    "severity": "medium",
+    "summary": "A checkout request returned HTTP 503 shortly after a connection pool exhaustion log.",
+    "impact": "At least one staging checkout request failed. The overall failure rate is unknown.",
+    "evidence": [
+      {
+        "id": "EVID-001",
+        "observation": "The pool exhaustion log preceded the HTTP 503 by four seconds.",
+        "source_ids": ["LOG-001", "LOG-002"]
+      }
+    ],
+    "hypotheses": [
+      {
+        "id": "HYP-001",
+        "statement": "Connection pool exhaustion may have contributed to checkout failures.",
+        "rationale": "The timing makes pool exhaustion a plausible contributor.",
+        "supporting_evidence_ids": ["EVID-001"],
+        "contradicting_evidence_ids": [],
+        "missing_evidence": ["Connection pool utilization and checkout error rates around the deployment."]
+      }
+    ],
+    "proposed_actions": [
+      {
+        "id": "ACT-001",
+        "description": "Review connection pool metrics around the incident.",
+        "hypothesis_ids": ["HYP-001"],
+        "rationale": "Metrics can show whether pool saturation persisted during checkout failures.",
+        "expected_outcome": "Determine whether saturation coincided with elevated checkout errors.",
+        "risks": [],
+        "preconditions": ["Read access to staging metrics."],
+        "verification_steps": ["Compare pool utilization and HTTP 503 rates over the same time window."],
+        "action_type": "investigation",
+        "priority": "immediate"
+      }
+    ],
+    "limitations": ["The input contains two log entries and no aggregate metrics."]
+  },
+  "evidence_sources": [
+    {
+      "id": "LOG-001",
+      "source_type": "log",
+      "content": "12:04:11Z database connection pool exhausted"
+    },
+    {
+      "id": "LOG-002",
+      "source_type": "log",
+      "content": "12:04:15Z POST /checkout returned 503"
+    }
   ]
 }
 ```

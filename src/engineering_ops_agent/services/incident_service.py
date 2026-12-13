@@ -5,7 +5,7 @@ from pydantic import ValidationError
 from engineering_ops_agent.schemas import (
     IncidentResponse,
     IncidentRequest,
-    IncidentAnalysis
+    InvestigationResult
 )
 from engineering_ops_agent.llm.protocols import LLMProvider
 from engineering_ops_agent.llm.dependencies import get_llm_provider
@@ -15,8 +15,10 @@ from engineering_ops_agent.agents.incident.prompt import (
     build_incident_prompt,
     load_system_prompt
 )
+from engineering_ops_agent.services.evidence_service import build_evidence_sources
+from engineering_ops_agent.services.investigation_validator import validate_investigation
 
-MAX_OUTPUT_TOKENS = 1024
+MAX_OUTPUT_TOKENS = 4096
 
 class IncidentService:
     def __init__(
@@ -29,19 +31,28 @@ class IncidentService:
         self,
         incident: IncidentRequest
     ) -> IncidentResponse:
+        evidence_sources = build_evidence_sources(logs=incident.logs)
         llm_request = LLMRequest(
-            prompt=build_incident_prompt(incident),
+            prompt=build_incident_prompt(incident, evidence_sources),
             system_prompt=load_system_prompt(),
             max_tokens=MAX_OUTPUT_TOKENS,
-            output_schema=IncidentAnalysis.model_json_schema()
+            output_schema=InvestigationResult.model_json_schema()
         )
         llm_response = await self._llm_provider.generate(llm_request)
 
         try:
-            analysis = IncidentAnalysis.model_validate_json(
+            investigation = InvestigationResult.model_validate_json(
                 llm_response.text
             )
-        except ValidationError as error:
+            validate_investigation(
+                investigation=investigation,
+                evidence_sources=evidence_sources    
+            )
+
+        except (
+            ValidationError, 
+            ValueError,
+        ) as error:
             raise LLMInvalidResponseError(
                 "Invalid LLM Response"
             ) from error
@@ -49,7 +60,6 @@ class IncidentService:
         return IncidentResponse(
             service=incident.service,
             environment=incident.environment,
-            severity=analysis.severity,
-            summary=analysis.summary,
-            recommendations=analysis.recommendations
+            investigation=investigation,
+            evidence_sources=evidence_sources
         )
