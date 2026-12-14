@@ -1,0 +1,17 @@
+{
+  "application_version": null,
+  "evaluation_date": null,
+  "evaluation_method": "manual exploratory evaluation",
+  "dataset_type": "synthetic",
+  "runs_per_case": 1,
+  "number_of_cases": 5,
+  "total_score": 126,
+  "maximum_score": 150,
+  "overall_score_percent": 84.0,
+  "model": null,
+  "configuration": null,
+  "commit_sha": null,
+  "latency": null,
+  "token_usage": null,
+  "inference_cost": null
+}
