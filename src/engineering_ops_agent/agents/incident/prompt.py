@@ -1,22 +1,24 @@
+import json
 from pathlib import Path
 
-from engineering_ops_agent.schemas import IncidentRequest, EvidenceSource
+from engineering_ops_agent.schemas import EvidenceSource, IncidentRequest
 
 FILE_PATH = Path(__file__).resolve().parent / "agent.md"
+
 
 def load_system_prompt() -> str:
     return FILE_PATH.read_text(encoding="utf-8")
 
-def _aggregate_logs(sources: list[EvidenceSource]) -> str:
-    return "\n".join(
-        f"[{source.id}] {source.content}"
-        for source in sources
-    )
+
+def _serialize_sources(sources: list[EvidenceSource]) -> str:
+    result = [source.model_dump(mode="json") for source in sources]
+    return json.dumps(result, ensure_ascii=False)
+
 
 def build_incident_prompt(
-        incident: IncidentRequest,
-        evidence_sources: list[EvidenceSource]) -> str:
-    
+    incident: IncidentRequest, evidence_sources: list[EvidenceSource]
+) -> str:
+
     return f"""
         Analyze the following incident
 
@@ -24,5 +26,5 @@ def build_incident_prompt(
         Environment: {incident.environment}
         Description: {incident.description or "Not provided"}
 
-        Logs: {_aggregate_logs(evidence_sources)}
+        Evidence sources: {_serialize_sources(evidence_sources)}
     """

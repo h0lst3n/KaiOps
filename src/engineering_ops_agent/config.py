@@ -8,6 +8,7 @@ from engineering_ops_agent.schemas import Environment
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 
+
 class Settings(BaseSettings):
     app_name: str = "Engineering Ops Agent"
     app_version: str = "0.1.1"
@@ -17,8 +18,7 @@ class Settings(BaseSettings):
     openai_model: str = "gpt-4.1-mini"
 
     model_config = SettingsConfigDict(
-        env_file=BASE_DIR / ".env",
-        env_file_encoding="utf-8"
+        env_file=BASE_DIR / ".env", env_file_encoding="utf-8"
     )
 
     def get_openai_api_key(self) -> SecretStr:
@@ -27,6 +27,7 @@ class Settings(BaseSettings):
             raise RuntimeError("There is no API key")
 
         return key
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:

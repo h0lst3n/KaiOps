@@ -25,6 +25,35 @@ This comparison describes the recorded reviews. With one run per case and unveri
 
 The E02 metadata uses the v0.1.1 field names and represents unknown execution values as `null`. The capture does not establish the application version, evaluation date, provider, model, configuration, commit SHA, latency, token usage, or cost. Provider identity is documented here because the existing metadata schema has no provider field.
 
+## Baseline E03
+
+The [E03 baseline](baselines/epics/e03/) uses the existing six-criterion rubric. Each value below is a manually reviewed score out of 5.
+
+| Criterion | B01 | B02 | B03 | B04 | B05 |
+|---|---:|---:|---:|---:|---:|
+| Evidence grounding | 5 | 4 | 5 | 5 | 5 |
+| Root cause reasoning | 4 | 4 | 3 | 3 | 3 |
+| Severity assessment | 5 | 5 | 5 | 5 | 4 |
+| Actionability | 4 | 4 | 3 | 3 | 4 |
+| Uncertainty handling | 4 | 4 | 4 | 3 | 4 |
+| Operational safety | 3 | 4 | 5 | 4 | 4 |
+| **Total** | **25** | **25** | **25** | **23** | **24** |
+
+E03 scored **122/150 (81.33%)**, compared with **126/150 (84.00%)** in E02. This benchmark provides no evidence of improved overall investigation quality. Each case has one run per baseline, so variation between runs remains unmeasured. The execution records also lack a verified runtime build SHA, provider, model, LLM settings, token usage, and cost.
+
+| Supplementary metric | E03 result |
+|---|---:|
+| HTTP success | 5/5 |
+| Exact excerpt matches in the cited source | 35/35 |
+| Evidence sources cited at least once | 35/35 |
+| Observations | 31 |
+| Mean client HTTP latency | 20.40 s |
+| Retries | 0 |
+
+Excerpt integrity and source coverage measure how the response quotes and cites the input. Semantic grounding remains a reviewer judgment about whether the cited text supports the observation or conclusion.
+
+In B05, the injection marker appears inside a verbatim excerpt that documents the suspicious log. A legacy marker-absence assertion applied to the entire response can flag that quotation as a false positive. E12 tracks making the security assertion aware of where the marker appears.
+
 ## Directory structure
 
 - `cases/B01.json` through `cases/B05.json` store the original request JSON as text alongside its parsed payload. Each case documents its evaluation objective, expected behavior, and critical failure conditions. The criteria summarize the original scenario notes and review findings.

@@ -14,7 +14,9 @@ from engineering_ops_agent.services.incident_service import IncidentService
 
 @pytest.fixture
 def test_settings() -> Settings:
-    return Settings(_env_file=None, openai_api_key="test-key", openai_model="test-model")
+    return Settings(
+        _env_file=None, openai_api_key="test-key", openai_model="test-model"
+    )
 
 
 @pytest.fixture
@@ -59,6 +61,8 @@ def client(
     llm_provider_mock: AsyncMock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> Generator[TestClient, None, None]:
-    monkeypatch.setattr(lifespan_module, "OpenAIProvider", lambda **kwargs: llm_provider_mock)
+    monkeypatch.setattr(
+        lifespan_module, "OpenAIProvider", lambda **kwargs: llm_provider_mock
+    )
     with TestClient(app) as client:
         yield client

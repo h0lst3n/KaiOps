@@ -14,9 +14,9 @@ The project starts with a single incident analysis endpoint. The longer-term goa
 
 ## Architecture
 
-The route validates incoming data and delegates to `IncidentService`. The service assigns each submitted log a deterministic ID based on its position, starting at `LOG-001`. It preserves the original log content and order. The prompt includes each log with its source ID, and the OpenAI adapter requests structured output using the `InvestigationResult` JSON Schema.
+The route validates incoming data and delegates to `IncidentService`. The service assigns each submitted log a deterministic ID based on its position, starting at `LOG-001`. The `Evidence sources:` section of the prompt serializes the ordered records as a JSON array, preserving their IDs, types, and original content. The OpenAI adapter requests structured output using the `InvestigationResult` JSON Schema.
 
-The service parses the model output and checks that entity IDs are unique within each collection. It validates links from evidence to sources, from hypotheses to supporting and contradicting evidence, and from proposed actions to hypotheses. Invalid output or references produce HTTP 502 with the public code `LLM_INVALID_RESPONSE`. These checks verify that referenced IDs exist. Engineers still need to assess whether the evidence supports the findings and proposed actions.
+The service parses the model output and checks that entity IDs are unique within each collection. Each evidence observation has a non-empty `source_references` array of objects with a `source_id` and an `excerpt`. The validator checks that each source exists and contains the excerpt verbatim. It also checks hypothesis and action references. Invalid output or references produce HTTP 502 with the public code `LLM_INVALID_RESPONSE`. Excerpt validation establishes that the quoted text occurs in the cited source. Engineers still need to assess whether the excerpt supports the observation or conclusion.
 
 ```text
 src/engineering_ops_agent/
@@ -87,7 +87,16 @@ The `IncidentResponse` contains the investigation and the source records it can 
       {
         "id": "EVID-001",
         "observation": "The pool exhaustion log preceded the HTTP 503 by four seconds.",
-        "source_ids": ["LOG-001", "LOG-002"]
+        "source_references": [
+          {
+            "source_id": "LOG-001",
+            "excerpt": "12:04:11Z database connection pool exhausted"
+          },
+          {
+            "source_id": "LOG-002",
+            "excerpt": "12:04:15Z POST /checkout returned 503"
+          }
+        ]
       }
     ],
     "hypotheses": [

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Breaking API change.** Investigation evidence now uses `source_references`, a non-empty list of objects containing `source_id` and `excerpt`. Update clients that read the former `source_ids` list.
+- Evidence sources are serialized as structured JSON in the prompt. The validator rejects excerpts that do not occur verbatim in the cited source.
 - **Breaking API change.** `POST /api/v1/incidents/analyze` now returns `service`, `environment`, `investigation`, and `evidence_sources`. Clients should read severity and summary from `investigation` and use `investigation.proposed_actions` in place of the old top-level `recommendations` strings.
 - Added deterministic evidence source IDs for submitted logs and structured investigation output with evidence, hypotheses, actions, impact, and limitations. Invalid references and duplicate entity IDs return HTTP 502.
 

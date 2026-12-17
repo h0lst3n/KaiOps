@@ -40,7 +40,9 @@ LLM_INVESTIGATION = {
         {
             "id": "EVID-001",
             "observation": "The log records a database connection timeout.",
-            "source_ids": ["LOG-001"],
+            "source_references": [
+                {"source_id": "LOG-001", "excerpt": "Database connection timeout"}
+            ],
         },
     ],
     "hypotheses": [
@@ -264,7 +266,12 @@ def test_analyze_with_llm_provider(
     assert f"Service: {SERVICE_NAME}" in llm_request.prompt
     assert f"Environment: {ENV_NAME.value}" in llm_request.prompt
     assert f"Description: {description}" in llm_request.prompt
-    assert f"Logs: [LOG-001] {logs[0]}\n[LOG-002] {logs[1]}" in llm_request.prompt
+    _, marker, serialized_sources = llm_request.prompt.partition("Evidence sources: ")
+    assert marker
+    assert json.loads(serialized_sources) == [
+        {"id": "LOG-001", "source_type": "log", "content": logs[0]},
+        {"id": "LOG-002", "source_type": "log", "content": logs[1]},
+    ]
     assert llm_request.system_prompt == expected_system_prompt
     assert llm_request.max_tokens == max_output_tokens
     assert llm_request.output_schema == InvestigationResult.model_json_schema()
@@ -283,7 +290,28 @@ def test_analyze_with_llm_provider(
             {
                 **LLM_INVESTIGATION,
                 "evidence": [
-                    {**LLM_INVESTIGATION["evidence"][0], "source_ids": ["LOG-PRIVATE"]}
+                    {
+                        **LLM_INVESTIGATION["evidence"][0],
+                        "source_references": [
+                            {
+                                "source_id": "LOG-PRIVATE",
+                                "excerpt": "Database connection timeout",
+                            }
+                        ],
+                    }
+                ],
+            }
+        ),
+        json.dumps(
+            {
+                **LLM_INVESTIGATION,
+                "evidence": [
+                    {
+                        **LLM_INVESTIGATION["evidence"][0],
+                        "source_references": [
+                            {"source_id": "LOG-001", "excerpt": "PRIVATE-EXCERPT"}
+                        ],
+                    }
                 ],
             }
         ),
@@ -294,6 +322,7 @@ def test_analyze_with_llm_provider(
         "invalid-severity",
         "unexpected-field",
         "unknown-source",
+        "invalid-excerpt",
     ],
 )
 def test_analyze_incident_rejects_invalid_llm_response(
@@ -322,6 +351,8 @@ def test_analyze_incident_rejects_invalid_llm_response(
         "message": "Invalid response from LLM provider",
     }
     assert "LOG-PRIVATE" not in response.text
+    assert "PRIVATE-EXCERPT" not in response.text
+    assert "LOG-001" not in response.text
     llm_provider_mock.generate.assert_awaited_once()
 
 
@@ -521,13 +552,11 @@ async def test_incident_service_rejects_duplicate_ids(llm_provider_mock, collect
 @pytest.mark.parametrize(
     ("collection", "field", "unknown_id"),
     [
-        ("evidence", "source_ids", "LOG-999"),
         ("hypotheses", "supporting_evidence_ids", "EVID-998"),
         ("hypotheses", "contradicting_evidence_ids", "EVID-999"),
         ("proposed_actions", "hypothesis_ids", "HYP-999"),
     ],
     ids=[
-        "evidence-source",
         "supporting-evidence",
         "contradicting-evidence",
         "hypothesis",
@@ -551,3 +580,71 @@ async def test_incident_service_rejects_unknown_references(
     cause = exc_info.value.__cause__
     assert type(cause) is ValueError
     assert str(cause) == f"Invalid reference ID: {unknown_id}"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("source_id", "error_message"),
+    [
+        ("LOG-999", "Unknown source ID: LOG-999"),
+        ("LOG-001", "Invalid excerpt for source ID: LOG-001"),
+    ],
+    ids=["unknown-source", "excerpt-in-another-source"],
+)
+async def test_incident_service_rejects_invalid_source_reference(
+    llm_provider_mock, source_id, error_message
+):
+    excerpt = "Retry scheduled"
+    evidence = {
+        **LLM_INVESTIGATION["evidence"][0],
+        "source_references": [{"source_id": source_id, "excerpt": excerpt}],
+    }
+    llm_provider_mock.generate.return_value = LLMResponse(
+        text=json.dumps({**LLM_INVESTIGATION, "evidence": [evidence]}),
+        provider="openai",
+        model="open-ai-test-model",
+    )
+    incident = IncidentRequest(
+        service=SERVICE_NAME, environment=ENV_NAME, logs=[*LOGS_MOCK, excerpt]
+    )
+
+    with pytest.raises(LLMInvalidResponseError) as exc_info:
+        await IncidentService(llm_provider_mock).analyze(incident)
+
+    cause = exc_info.value.__cause__
+    assert type(cause) is ValueError
+    assert str(cause) == error_message
+
+
+def test_incident_openapi_exposes_required_source_references(client: TestClient):
+    response = client.get("/openapi.json")
+
+    assert response.status_code == 200
+    schema = response.json()
+    endpoint = schema["paths"]["/api/v1/incidents/analyze"]["post"]
+    response_schema = endpoint["responses"]["200"]["content"]["application/json"][
+        "schema"
+    ]
+    assert response_schema["$ref"] == "#/components/schemas/IncidentResponse"
+
+    components = schema["components"]["schemas"]
+    assert components["IncidentResponse"]["properties"]["investigation"]["$ref"] == (
+        "#/components/schemas/InvestigationResult"
+    )
+    assert components["InvestigationResult"]["properties"]["evidence"]["items"][
+        "$ref"
+    ] == ("#/components/schemas/Evidence")
+    evidence_schema = components["Evidence"]
+    assert "source_references" in evidence_schema["required"]
+    assert "source_ids" not in evidence_schema["properties"]
+    references = evidence_schema["properties"]["source_references"]
+    assert references["type"] == "array"
+    assert references["minItems"] == 1
+    assert references["items"]["$ref"] == "#/components/schemas/EvidenceReference"
+
+    reference = components["EvidenceReference"]
+    assert set(reference["required"]) == {"source_id", "excerpt"}
+    assert reference["additionalProperties"] is False
+    for field in ("source_id", "excerpt"):
+        assert reference["properties"][field]["type"] == "string"
+        assert reference["properties"][field]["pattern"] == r"\S"

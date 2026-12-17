@@ -19,7 +19,9 @@ COMPLETE_INVESTIGATION = {
         {
             "id": "EVID-001",
             "observation": "The connection pool reached capacity before checkout timed out.",
-            "source_ids": ["LOG-001"],
+            "source_references": [
+                {"source_id": "LOG-001", "excerpt": "reached capacity"}
+            ],
         },
     ],
     "hypotheses": [

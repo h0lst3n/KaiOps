@@ -1,11 +1,13 @@
 import pytest
 
 from engineering_ops_agent.schemas import (
+    EvidenceReference,
     EvidenceSource,
     EvidenceSourceType,
     InvestigationResult,
 )
 from engineering_ops_agent.services.investigation_validator import (
+    validate_evidence_references,
     validate_investigation,
     validate_references,
 )
@@ -28,6 +30,11 @@ def evidence_sources():
 
 
 @pytest.fixture
+def sources_dict(evidence_sources):
+    return {source.id: source.content for source in evidence_sources}
+
+
+@pytest.fixture
 def investigation():
     return InvestigationResult.model_validate(
         {
@@ -38,12 +45,19 @@ def investigation():
                 {
                     "id": "EVID-001",
                     "observation": "The connection pool reached capacity.",
-                    "source_ids": ["LOG-001"],
+                    "source_references": [
+                        {
+                            "source_id": "LOG-001",
+                            "excerpt": "connection pool reached capacity",
+                        }
+                    ],
                 },
                 {
                     "id": "EVID-002",
                     "observation": "Some requests succeeded.",
-                    "source_ids": ["LOG-002"],
+                    "source_references": [
+                        {"source_id": "LOG-002", "excerpt": "Some requests succeeded"}
+                    ],
                 },
             ],
             "hypotheses": [
@@ -100,6 +114,123 @@ def test_validate_references_reports_invalid_id(references, valid_ids):
         validate_references(references, valid_ids)
 
 
+@pytest.mark.parametrize(
+    "references",
+    [
+        [("LOG-001", "The connection pool reached capacity.")],
+        [("LOG-001", "pool reached capacity")],
+        [("LOG-001", "connection pool"), ("LOG-001", "reached capacity")],
+        [("LOG-001", "connection pool"), ("LOG-002", "requests succeeded")],
+        [],
+    ],
+    ids=[
+        "entire-source",
+        "substring",
+        "same-source",
+        "distinct-sources",
+        "no-references",
+    ],
+)
+def test_validate_evidence_references_accepts_valid_references(
+    references, sources_dict
+):
+    models = [
+        EvidenceReference(source_id=source_id, excerpt=excerpt)
+        for source_id, excerpt in references
+    ]
+
+    validate_evidence_references(models, sources_dict)
+
+
+def test_validate_evidence_references_accepts_no_references_or_sources():
+    validate_evidence_references([], {})
+
+
+@pytest.mark.parametrize(
+    ("content", "excerpt"),
+    [
+        (
+            "12:04 Timeout\n\tRetry scheduled\nBackoff: 250 ms",
+            "Timeout\n\tRetry scheduled",
+        ),
+        ("Erreur : délai dépassé. 再試行を予定。", "délai dépassé. 再試行"),
+    ],
+    ids=["multiline", "unicode"],
+)
+def test_validate_evidence_references_accepts_exact_text(content, excerpt):
+    reference = EvidenceReference(source_id="LOG-001", excerpt=excerpt)
+
+    validate_evidence_references([reference], {"LOG-001": content})
+
+
+@pytest.mark.parametrize(
+    "with_sources", [True, False], ids=["unknown-id", "no-sources"]
+)
+def test_validate_evidence_references_rejects_unknown_source(
+    sources_dict, with_sources
+):
+    reference = EvidenceReference(source_id="LOG-999", excerpt="connection pool")
+
+    with pytest.raises(ValueError, match=r"^Unknown source ID: LOG-999$"):
+        validate_evidence_references([reference], sources_dict if with_sources else {})
+
+
+@pytest.mark.parametrize(
+    "excerpt",
+    [
+        "Maintenance started",
+        "Some requests succeeded",
+        "HTTP 503 RESPONSE",
+        "HTTP 504 response",
+        "HTTP  503 response",
+    ],
+    ids=["absent", "present-in-another-source", "case", "number", "whitespace"],
+)
+def test_validate_evidence_references_rejects_inexact_excerpt(sources_dict, excerpt):
+    sources_dict["LOG-001"] = "Checkout returned an HTTP 503 response."
+    reference = EvidenceReference(source_id="LOG-001", excerpt=excerpt)
+
+    with pytest.raises(ValueError, match=r"^Invalid excerpt for source ID: LOG-001$"):
+        validate_evidence_references([reference], sources_dict)
+
+
+@pytest.mark.parametrize(
+    "duplicate_content",
+    ["The connection pool reached capacity.", "A different log entry."],
+    ids=["identical-content", "different-content"],
+)
+@pytest.mark.parametrize(
+    "with_observations", [True, False], ids=["with-observations", "no-observations"]
+)
+def test_validate_investigation_rejects_duplicate_source_ids(
+    investigation, evidence_sources, duplicate_content, with_observations
+):
+    evidence_sources.append(
+        evidence_sources[0].model_copy(update={"content": duplicate_content})
+    )
+    if not with_observations:
+        investigation.evidence.clear()
+        investigation.hypotheses.clear()
+        investigation.proposed_actions.clear()
+
+    with pytest.raises(ValueError, match=r"^Duplicate source ID: LOG-001$"):
+        validate_investigation(investigation, evidence_sources)
+
+
+def test_validate_evidence_references_does_not_mutate_inputs(sources_dict):
+    references = [
+        EvidenceReference(source_id="LOG-002", excerpt="requests succeeded"),
+        EvidenceReference(source_id="LOG-001", excerpt="connection pool"),
+    ]
+    original_references = [reference.model_dump() for reference in references]
+    original_sources = sources_dict.copy()
+
+    validate_evidence_references(references, sources_dict)
+
+    assert [reference.model_dump() for reference in references] == original_references
+    assert sources_dict == original_sources
+
+
 def test_validate_investigation_accepts_valid_relationships_without_mutation(
     investigation, evidence_sources
 ):
@@ -121,17 +252,11 @@ def test_validate_investigation_accepts_empty_collections(investigation):
     validate_investigation(investigation, [])
 
 
-@pytest.mark.parametrize(
-    "collection", ["sources", "evidence", "hypotheses", "proposed_actions"]
-)
+@pytest.mark.parametrize("collection", ["evidence", "hypotheses", "proposed_actions"])
 def test_validate_investigation_rejects_duplicate_entity_ids(
     investigation, evidence_sources, collection
 ):
-    entities = (
-        evidence_sources
-        if collection == "sources"
-        else getattr(investigation, collection)
-    )
+    entities = getattr(investigation, collection)
     entities.append(entities[0].model_copy())
 
     with pytest.raises(ValueError, match="Duplicate entity IDs"):
@@ -141,7 +266,6 @@ def test_validate_investigation_rejects_duplicate_entity_ids(
 @pytest.mark.parametrize(
     ("collection", "field", "unknown_id"),
     [
-        ("evidence", "source_ids", "LOG-999"),
         ("hypotheses", "supporting_evidence_ids", "EVID-999"),
         ("hypotheses", "contradicting_evidence_ids", "EVID-999"),
         ("proposed_actions", "hypothesis_ids", "HYP-999"),
@@ -162,3 +286,27 @@ def test_validate_investigation_accepts_action_without_hypothesis_references(
     investigation.proposed_actions[0].hypothesis_ids.clear()
 
     validate_investigation(investigation, evidence_sources)
+
+
+@pytest.mark.parametrize(
+    ("source_id", "error_message"),
+    [
+        ("LOG-999", r"^Unknown source ID: LOG-999$"),
+        ("LOG-001", r"^Invalid excerpt for source ID: LOG-001$"),
+    ],
+    ids=["unknown-source", "excerpt-in-another-source"],
+)
+def test_validate_investigation_rejects_invalid_evidence_reference_without_mutation(
+    investigation, evidence_sources, source_id, error_message
+):
+    investigation.evidence[0].source_references.append(
+        EvidenceReference(source_id=source_id, excerpt="Some requests succeeded")
+    )
+    original_investigation = investigation.model_dump()
+    original_sources = [source.model_dump() for source in evidence_sources]
+
+    with pytest.raises(ValueError, match=error_message):
+        validate_investigation(investigation, evidence_sources)
+
+    assert investigation.model_dump() == original_investigation
+    assert [source.model_dump() for source in evidence_sources] == original_sources

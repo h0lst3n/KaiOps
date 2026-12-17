@@ -1,12 +1,10 @@
-import pytest
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
 
+import pytest
 from httpx2 import Request, Response
 from openai import APIConnectionError, APITimeoutError, AsyncOpenAI, RateLimitError
-from unittest.mock import MagicMock, AsyncMock
-from types import SimpleNamespace
 
-from engineering_ops_agent.llm.schemas import LLMResponse, LLMRequest
-from engineering_ops_agent.llm.providers.openai_provider import OpenAIProvider
 from engineering_ops_agent.llm.exceptions import (
     LLMConnectionError,
     LLMEmptyResponseError,
@@ -16,6 +14,8 @@ from engineering_ops_agent.llm.exceptions import (
     LLMRefusalError,
     LLMTimeoutError,
 )
+from engineering_ops_agent.llm.providers.openai_provider import OpenAIProvider
+from engineering_ops_agent.llm.schemas import LLMRequest, LLMResponse
 
 TEXT_MESSAGE = SimpleNamespace(
     type="message",
@@ -25,6 +25,7 @@ REFUSAL_MESSAGE = SimpleNamespace(
     type="message",
     content=[SimpleNamespace(type="refusal", refusal="I can't fulfill this request.")],
 )
+
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
@@ -47,19 +48,13 @@ async def test_generate(output_schema, expected_format):
     client = MagicMock(spec=AsyncOpenAI)
     client.responses.create = AsyncMock()
 
-    provider = OpenAIProvider(
-        client=client,
-        model="test-model"
-    )
+    provider = OpenAIProvider(client=client, model="test-model")
     mock_response = SimpleNamespace(
         status="completed",
         output=[TEXT_MESSAGE],
         output_text="Database connection failed",
         model="test-model",
-        usage=SimpleNamespace(
-            input_tokens=100,
-            output_tokens=50
-        )
+        usage=SimpleNamespace(input_tokens=100, output_tokens=50),
     )
     client.responses.create.return_value = mock_response
 
@@ -82,7 +77,7 @@ async def test_generate(output_schema, expected_format):
         instructions=mock_llm_request.system_prompt,
         temperature=mock_llm_request.temperature,
         max_output_tokens=mock_llm_request.max_tokens,
-        store=False
+        store=False,
     )
 
     assert llm_response.text == mock_response.output_text
@@ -96,13 +91,25 @@ async def test_generate(output_schema, expected_format):
 @pytest.mark.parametrize(
     ("status", "output", "output_text", "expected_error"),
     [
-        pytest.param("incomplete", [TEXT_MESSAGE], "Partial text", LLMIncompleteResponseError, id="incomplete-with-text"),
+        pytest.param(
+            "incomplete",
+            [TEXT_MESSAGE],
+            "Partial text",
+            LLMIncompleteResponseError,
+            id="incomplete-with-text",
+        ),
         pytest.param("failed", [], "", LLMInvalidResponseError, id="failed"),
         pytest.param("cancelled", [], "", LLMInvalidResponseError, id="cancelled"),
         pytest.param("queued", [], "", LLMInvalidResponseError, id="queued"),
         pytest.param("in_progress", [], "", LLMInvalidResponseError, id="in-progress"),
         pytest.param(None, [], "", LLMInvalidResponseError, id="missing-status"),
-        pytest.param("completed", [REFUSAL_MESSAGE], "", LLMRefusalError, id="refusal-before-empty"),
+        pytest.param(
+            "completed",
+            [REFUSAL_MESSAGE],
+            "",
+            LLMRefusalError,
+            id="refusal-before-empty",
+        ),
         pytest.param(
             "completed",
             [TEXT_MESSAGE, REFUSAL_MESSAGE],
@@ -111,18 +118,24 @@ async def test_generate(output_schema, expected_format):
             id="refusal-in-subsequent-message",
         ),
         pytest.param("completed", [], "", LLMEmptyResponseError, id="empty"),
-        pytest.param("completed", [], " \t\n", LLMEmptyResponseError, id="whitespace-only"),
+        pytest.param(
+            "completed", [], " \t\n", LLMEmptyResponseError, id="whitespace-only"
+        ),
     ],
 )
-async def test_generate_rejects_invalid_response(status, output, output_text, expected_error):
+async def test_generate_rejects_invalid_response(
+    status, output, output_text, expected_error
+):
     client = MagicMock(spec=AsyncOpenAI)
-    client.responses.create = AsyncMock(return_value=SimpleNamespace(
-        status=status,
-        output=output,
-        output_text=output_text,
-        model="test-model",
-        usage=None,
-    ))
+    client.responses.create = AsyncMock(
+        return_value=SimpleNamespace(
+            status=status,
+            output=output,
+            output_text=output_text,
+            model="test-model",
+            usage=None,
+        )
+    )
     provider = OpenAIProvider(client=client, model="test-model")
 
     with pytest.raises(expected_error) as exc_info:
@@ -134,13 +147,15 @@ async def test_generate_rejects_invalid_response(status, output, output_text, ex
 @pytest.mark.asyncio
 async def test_generate_skips_non_message_output_and_accepts_missing_usage():
     client = MagicMock(spec=AsyncOpenAI)
-    client.responses.create = AsyncMock(return_value=SimpleNamespace(
-        status="completed",
-        output=[SimpleNamespace(type="reasoning", summary=[]), TEXT_MESSAGE],
-        output_text=TEXT_MESSAGE.content[0].text,
-        model="test-model",
-        usage=None,
-    ))
+    client.responses.create = AsyncMock(
+        return_value=SimpleNamespace(
+            status="completed",
+            output=[SimpleNamespace(type="reasoning", summary=[]), TEXT_MESSAGE],
+            output_text=TEXT_MESSAGE.content[0].text,
+            model="test-model",
+            usage=None,
+        )
+    )
     provider = OpenAIProvider(client=client, model="test-model")
 
     response = await provider.generate(LLMRequest(prompt="Analyze the incident"))

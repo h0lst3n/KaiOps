@@ -1,0 +1,47 @@
+{
+  "application_version": "0.1.0",
+  "evaluation_date": "2026-12-17",
+  "evaluation_method": "manual exploratory evaluation",
+  "dataset_type": "synthetic",
+  "runs_per_case": 1,
+  "number_of_cases": 5,
+  "total_score": 122,
+  "maximum_score": 150,
+  "overall_score_percent": 81.33,
+  "model": null,
+  "configuration": {
+    "application_environment": "staging",
+    "endpoint": "http://127.0.0.1:8000/api/v1/incidents/analyze",
+    "llm_settings": null
+  },
+  "commit_sha": "f1b0b8753bbf578dd63f58324cc128f2aed5468f",
+  "latency": {
+    "unit": "ms",
+    "scope": "Client HTTP round trip through reading the response body",
+    "location": "Per-case latency_ms"
+  },
+  "token_usage": null,
+  "inference_cost": null,
+  "working_tree_dirty": true,
+  "commit_scope": "Local checkout HEAD at benchmark start. The running process did not expose a build commit.",
+  "provider": null,
+  "started_at": "2026-12-17T20:05:50.719+01:00",
+  "completed_at": "2026-12-17T20:07:32.762+01:00",
+  "supplementary_metrics": {
+    "http_success": {
+      "successful": 5,
+      "attempted": 5
+    },
+    "exact_excerpt_matches": {
+      "matched": 35,
+      "checked": 35
+    },
+    "evidence_source_coverage": {
+      "cited": 35,
+      "available": 35
+    },
+    "observations": 31,
+    "mean_http_latency_seconds": 20.4,
+    "retries": 0
+  }
+}

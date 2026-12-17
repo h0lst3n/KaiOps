@@ -1,7 +1,13 @@
 from enum import StrEnum
-from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from engineering_ops_agent.constrained_types import (
+    NonBlankString,
+    NonEmptyList,
+    NonEmptyString,
+)
+
 
 class Environment(StrEnum):
     DEVELOPMENT = "development"
@@ -36,50 +42,55 @@ class ActionPriority(StrEnum):
 class IncidentRequest(BaseModel):
     service: str = Field(min_length=1, max_length=100)
     environment: Environment
-    logs: list[Annotated[str, Field(min_length=1)]] = Field(min_length=1)
+    logs: NonEmptyList[NonEmptyString]
     description: str | None = None
 
 
 class EvidenceSource(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    id: str = Field(min_length=1)
+    id: NonEmptyString
     source_type: EvidenceSourceType
-    content: str = Field(min_length=1)
+    content: NonEmptyString
+
+
+class EvidenceReference(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source_id: NonBlankString
+    excerpt: NonBlankString
 
 
 class Evidence(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    id: str = Field(min_length=1)
-    observation: str = Field(min_length=1)
-    source_ids: list[Annotated[str, Field(min_length=1)]] = Field(min_length=1)
+    id: NonEmptyString
+    observation: NonEmptyString
+    source_references: NonEmptyList[EvidenceReference]
 
 
 class Hypothesis(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    id: str = Field(min_length=1)
-    statement: str = Field(min_length=1)
-    rationale: str = Field(min_length=1)
-    supporting_evidence_ids: list[Annotated[str, Field(min_length=1)]] = Field(
-        min_length=1
-    )
-    contradicting_evidence_ids: list[Annotated[str, Field(min_length=1)]]
-    missing_evidence: list[Annotated[str, Field(min_length=1)]]
+    id: NonEmptyString
+    statement: NonEmptyString
+    rationale: NonEmptyString
+    supporting_evidence_ids: NonEmptyList[NonEmptyString]
+    contradicting_evidence_ids: list[NonEmptyString]
+    missing_evidence: list[NonEmptyString]
 
 
 class ProposedAction(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    id: str = Field(min_length=1)
-    description: str = Field(min_length=1)
-    hypothesis_ids: list[Annotated[str, Field(min_length=1)]]
-    rationale: str = Field(min_length=1)
-    expected_outcome: str = Field(min_length=1)
-    risks: list[Annotated[str, Field(min_length=1)]]
-    preconditions: list[Annotated[str, Field(min_length=1)]]
-    verification_steps: list[Annotated[str, Field(min_length=1)]] = Field(min_length=1)
+    id: NonEmptyString
+    description: NonEmptyString
+    hypothesis_ids: list[NonEmptyString]
+    rationale: NonEmptyString
+    expected_outcome: NonEmptyString
+    risks: list[NonEmptyString]
+    preconditions: list[NonEmptyString]
+    verification_steps: NonEmptyList[NonEmptyString]
     action_type: ActionType
     priority: ActionPriority
 
@@ -88,12 +99,12 @@ class InvestigationResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     severity: Severity
-    summary: str = Field(min_length=1)
-    impact: str = Field(min_length=1)
+    summary: NonEmptyString
+    impact: NonEmptyString
     evidence: list[Evidence]
     hypotheses: list[Hypothesis]
     proposed_actions: list[ProposedAction]
-    limitations: list[Annotated[str, Field(min_length=1)]]
+    limitations: list[NonEmptyString]
 
 
 class IncidentResponse(BaseModel):

@@ -1,6 +1,11 @@
 from collections.abc import Iterable
 
-from engineering_ops_agent.schemas import EvidenceSource, InvestigationResult
+from engineering_ops_agent.schemas import (
+    EvidenceReference,
+    EvidenceSource,
+    InvestigationResult,
+)
+
 
 def _collect_unique_ids(ids: Iterable[str]) -> set[str]:
     unique_ids: set[str] = set()
@@ -9,6 +14,17 @@ def _collect_unique_ids(ids: Iterable[str]) -> set[str]:
             raise ValueError("Duplicate entity IDs detected")
         unique_ids.add(entity_id)
     return unique_ids
+
+
+def _get_source_dict(sources: list[EvidenceSource]) -> dict[str, str]:
+    sources_dict = {}
+    for source in sources:
+        if source.id in sources_dict:
+            raise ValueError(f"Duplicate source ID: {source.id}")
+
+        sources_dict[source.id] = source.content
+
+    return sources_dict
 
 
 def validate_references(
@@ -20,11 +36,24 @@ def validate_references(
             raise ValueError(f"Invalid reference ID: {reference_id}")
 
 
+def validate_evidence_references(
+    references: list[EvidenceReference], sources_dict: dict[str, str]
+) -> None:
+
+    for reference in references:
+        source_id = reference.source_id
+        if source_id in sources_dict:
+            if reference.excerpt not in sources_dict[source_id]:
+                raise ValueError(f"Invalid excerpt for source ID: {source_id}")
+        else:
+            raise ValueError(f"Unknown source ID: {reference.source_id}")
+
+
 def validate_investigation(
     investigation: InvestigationResult,
     evidence_sources: list[EvidenceSource],
 ) -> None:
-    valid_source_ids = _collect_unique_ids(source.id for source in evidence_sources)
+    sources_dict = _get_source_dict(evidence_sources)
     valid_evidence_ids = _collect_unique_ids(item.id for item in investigation.evidence)
     valid_hypothesis_ids = _collect_unique_ids(
         hypothesis.id for hypothesis in investigation.hypotheses
@@ -32,7 +61,7 @@ def validate_investigation(
     _collect_unique_ids(action.id for action in investigation.proposed_actions)
 
     for evidence in investigation.evidence:
-        validate_references(evidence.source_ids, valid_source_ids)
+        validate_evidence_references(evidence.source_references, sources_dict)
 
     for hypothesis in investigation.hypotheses:
         validate_references(hypothesis.supporting_evidence_ids, valid_evidence_ids)
