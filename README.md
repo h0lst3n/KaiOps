@@ -16,6 +16,8 @@ The project starts with a single incident analysis endpoint. The longer-term goa
 
 The route validates incoming data and delegates to `IncidentService`. The service assigns each submitted log a deterministic ID based on its position, starting at `LOG-001`. The `Evidence sources:` section of the prompt serializes the ordered records as a JSON array, preserving their IDs, types, and original content. The OpenAI adapter requests structured output using the `InvestigationResult` JSON Schema.
 
+The service also extracts leading `HH:MM:SS` timestamps and builds structured timeline entries keyed by source ID. It sorts timed entries by time of day, preserves input order for ties, and puts untimed entries last. The LLM prompt includes the timeline as a separate JSON array. The original source records stay in input order. Time-of-day values carry no date or time zone information, so the timeline cannot establish absolute chronology across midnight or time zones.
+
 The service parses the model output and checks that entity IDs are unique within each collection. Each evidence observation has a non-empty `source_references` array of objects with a `source_id` and an `excerpt`. The validator checks that each source exists and contains the excerpt verbatim. It also checks hypothesis and action references. Invalid output or references produce HTTP 502 with the public code `LLM_INVALID_RESPONSE`. Excerpt validation establishes that the quoted text occurs in the cited source. Engineers still need to assess whether the excerpt supports the observation or conclusion.
 
 ```text

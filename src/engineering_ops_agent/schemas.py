@@ -1,3 +1,4 @@
+from datetime import time
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -24,6 +25,13 @@ class Severity(StrEnum):
 
 class EvidenceSourceType(StrEnum):
     LOG = "log"
+
+
+class TimelineEntry(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source_id: NonEmptyString
+    time_of_day: time | None
 
 
 class ActionType(StrEnum):

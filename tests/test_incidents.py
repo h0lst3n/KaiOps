@@ -234,7 +234,13 @@ def test_analyze_with_llm_provider(
     monkeypatch: pytest.MonkeyPatch,
 ):
     description = "Checkout started failing after the deployment"
-    logs = [*LOGS_MOCK, "Connection pool exhausted"]
+    logs = [
+        f"18:00:00 {LOGS_MOCK[0]}",
+        "Connection pool exhausted",
+        "07:08:09 First retry",
+        "07:08:09 Second retry",
+        "Retry limit reached",
+    ]
     max_output_tokens = 256
     monkeypatch.setattr(incident_service, "MAX_OUTPUT_TOKENS", max_output_tokens)
     agent_path = (
@@ -266,12 +272,29 @@ def test_analyze_with_llm_provider(
     assert f"Service: {SERVICE_NAME}" in llm_request.prompt
     assert f"Environment: {ENV_NAME.value}" in llm_request.prompt
     assert f"Description: {description}" in llm_request.prompt
-    _, marker, serialized_sources = llm_request.prompt.partition("Evidence sources: ")
-    assert marker
-    assert json.loads(serialized_sources) == [
-        {"id": "LOG-001", "source_type": "log", "content": logs[0]},
-        {"id": "LOG-002", "source_type": "log", "content": logs[1]},
+    _, source_marker, sections = llm_request.prompt.partition("Evidence sources: ")
+    serialized_sources, timeline_marker, serialized_timeline = sections.partition(
+        "\n        Timeline ordered by time of day: "
+    )
+    assert source_marker and timeline_marker
+    expected_sources = [
+        {"id": f"LOG-{index:03d}", "source_type": "log", "content": log}
+        for index, log in enumerate(logs, 1)
     ]
+    assert json.loads(serialized_sources) == expected_sources
+    assert json.loads(serialized_timeline) == [
+        {"source_id": "LOG-003", "time_of_day": "07:08:09"},
+        {"source_id": "LOG-004", "time_of_day": "07:08:09"},
+        {"source_id": "LOG-001", "time_of_day": "18:00:00"},
+        {"source_id": "LOG-002", "time_of_day": None},
+        {"source_id": "LOG-005", "time_of_day": None},
+    ]
+    assert response.json() == {
+        "service": SERVICE_NAME,
+        "environment": ENV_NAME.value,
+        "investigation": LLM_INVESTIGATION,
+        "evidence_sources": expected_sources,
+    }
     assert llm_request.system_prompt == expected_system_prompt
     assert llm_request.max_tokens == max_output_tokens
     assert llm_request.output_schema == InvestigationResult.model_json_schema()
@@ -501,7 +524,9 @@ def test_investigation_rejects_unexpected_fields():
 
 
 @pytest.mark.asyncio
-async def test_incident_service_regenerates_stable_evidence_sources(llm_provider_mock):
+async def test_incident_service_regenerates_stable_sources_and_timeline(
+    llm_provider_mock,
+):
     llm_provider_mock.generate.return_value = LLMResponse(
         text=json.dumps(LLM_INVESTIGATION),
         provider="openai",
@@ -509,7 +534,9 @@ async def test_incident_service_regenerates_stable_evidence_sources(llm_provider
     )
     service = IncidentService(llm_provider_mock)
     incident = IncidentRequest(
-        service=SERVICE_NAME, environment=ENV_NAME, logs=[*LOGS_MOCK, *LOGS_MOCK]
+        service=SERVICE_NAME,
+        environment=ENV_NAME,
+        logs=[f"12:00:00 {LOGS_MOCK[0]}", *LOGS_MOCK, "00:00:00 System ready"],
     )
 
     first = await service.analyze(incident)
@@ -521,12 +548,25 @@ async def test_incident_service_regenerates_stable_evidence_sources(llm_provider
         "environment": ENV_NAME.value,
         "investigation": LLM_INVESTIGATION,
         "evidence_sources": [
-            *EXPECTED_SOURCES,
+            {**EXPECTED_SOURCES[0], "content": incident.logs[0]},
             {**EXPECTED_SOURCES[0], "id": "LOG-002"},
+            {"id": "LOG-003", "source_type": "log", "content": "00:00:00 System ready"},
         ],
     }
     assert second == first
     assert llm_provider_mock.generate.await_count == 2
+    first_call, second_call = llm_provider_mock.generate.await_args_list
+    assert first_call == second_call
+    (llm_request,) = first_call.args
+    _, marker, serialized_timeline = llm_request.prompt.partition(
+        "Timeline ordered by time of day: "
+    )
+    assert marker
+    assert json.loads(serialized_timeline) == [
+        {"source_id": "LOG-003", "time_of_day": "00:00:00"},
+        {"source_id": "LOG-001", "time_of_day": "12:00:00"},
+        {"source_id": "LOG-002", "time_of_day": None},
+    ]
 
 
 @pytest.mark.asyncio

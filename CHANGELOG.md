@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added deterministic extraction of leading `HH:MM:SS` timestamps and a structured timeline in the LLM prompt. Sorting preserves the order of tied timestamps, keeps untimed entries last, and leaves the original evidence sources in input order. Time-of-day ordering is limited to the information in the submitted logs.
 - **Breaking API change.** Investigation evidence now uses `source_references`, a non-empty list of objects containing `source_id` and `excerpt`. Update clients that read the former `source_ids` list.
 - Evidence sources are serialized as structured JSON in the prompt. The validator rejects excerpts that do not occur verbatim in the cited source.
 - **Breaking API change.** `POST /api/v1/incidents/analyze` now returns `service`, `environment`, `investigation`, and `evidence_sources`. Clients should read severity and summary from `investigation` and use `investigation.proposed_actions` in place of the old top-level `recommendations` strings.

@@ -20,6 +20,10 @@ from engineering_ops_agent.services.evidence_service import build_evidence_sourc
 from engineering_ops_agent.services.investigation_validator import (
     validate_investigation,
 )
+from engineering_ops_agent.services.timeline_service import (
+    build_timeline,
+    sort_timeline_by_time_of_day,
+)
 
 MAX_OUTPUT_TOKENS = 4096
 
@@ -32,8 +36,12 @@ class IncidentService:
 
     async def analyze(self, incident: IncidentRequest) -> IncidentResponse:
         evidence_sources = build_evidence_sources(logs=incident.logs)
+        timeline = sort_timeline_by_time_of_day(
+            entries=build_timeline(sources=evidence_sources)
+        )
+
         llm_request = LLMRequest(
-            prompt=build_incident_prompt(incident, evidence_sources),
+            prompt=build_incident_prompt(incident, evidence_sources, timeline),
             system_prompt=load_system_prompt(),
             max_tokens=MAX_OUTPUT_TOKENS,
             output_schema=InvestigationResult.model_json_schema(),
