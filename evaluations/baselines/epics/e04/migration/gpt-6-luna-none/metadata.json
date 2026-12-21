@@ -1,0 +1,83 @@
+{
+  "application_version": "0.1.0",
+  "evaluation_date": "2026-12-21",
+  "evaluation_method": "manual exploratory evaluation",
+  "dataset_type": "synthetic",
+  "runs_per_case": 1,
+  "number_of_cases": 5,
+  "total_score": 141,
+  "maximum_score": 150,
+  "overall_score_percent": 94.0,
+  "provider": "openai",
+  "model": "gpt-6-luna",
+  "requested_model": "gpt-6-luna",
+  "effective_models": [
+    "gpt-6-luna"
+  ],
+  "configuration": {
+    "application_environment": "staging",
+    "reasoning_effort": "none",
+    "request_temperature": 0.2,
+    "sdk_temperature": 0.2,
+    "sdk_temperature_sent": true,
+    "max_output_tokens": 4096,
+    "sdk_max_retries": 0
+  },
+  "commit_sha": "27a172d21cc45a1eeb6f7725e09694af1e4f174c",
+  "commit_scope": "Source checkout HEAD at benchmark start. The isolated runtime loaded the working tree.",
+  "runtime_build_sha": null,
+  "working_tree_dirty": true,
+  "working_tree_status": [
+    "M src/engineering_ops_agent/config.py",
+    " M src/engineering_ops_agent/lifespan.py",
+    " M src/engineering_ops_agent/llm/providers/openai_provider.py",
+    " M src/engineering_ops_agent/schemas.py",
+    " M tests/conftest.py",
+    " M tests/test_lifespan.py",
+    " M tests/test_openai_provider.py",
+    "?? .vscode/launch.json",
+    "?? tests/test_config.py"
+  ],
+  "started_at": "2026-12-21T19:15:50.431+00:00",
+  "completed_at": "2026-12-21T19:17:32.928+00:00",
+  "latency": {
+    "unit": "ms",
+    "scope": "Client HTTP round trip through reading the response body",
+    "location": "Per-case latency_ms"
+  },
+  "token_usage": {
+    "input_tokens": 9050,
+    "output_tokens": 10470,
+    "reasoning_tokens": 0
+  },
+  "inference_cost": null,
+  "retries": 0,
+  "supplementary_metrics": {
+    "http_success": 5,
+    "schema_compliant": 5,
+    "reference_integrity": 5,
+    "original_sources_preserved": 5,
+    "exact_excerpt_matches": {
+      "matched": 35,
+      "checked": 35
+    },
+    "evidence_source_coverage": {
+      "cited": 34,
+      "available": 35
+    },
+    "observations": 32,
+    "hypotheses": 12,
+    "actions": 16,
+    "mean_http_latency_seconds": 20.423,
+    "response_size_bytes": 45818,
+    "token_usage": {
+      "input_tokens": 9050,
+      "output_tokens": 10470,
+      "reasoning_tokens": 0
+    },
+    "inference_cost": null,
+    "requests": 5,
+    "retries": 0
+  },
+  "manual_review_method": "Single, non-blinded, AI-assisted qualitative review"
+}

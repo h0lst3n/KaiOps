@@ -1,5 +1,5 @@
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, call
 
 import pytest
 from httpx2 import Request, Response
@@ -29,6 +29,30 @@ REFUSAL_MESSAGE = SimpleNamespace(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
+    ("provider_options", "expected_effort", "expected_options"),
+    [
+        pytest.param({}, None, {"temperature": 0.4}, id="omitted"),
+        pytest.param(
+            {"reasoning_effort": None}, None, {"temperature": 0.4}, id="explicit-null"
+        ),
+        pytest.param(
+            {"reasoning_effort": "none"},
+            "none",
+            {"temperature": 0.4, "reasoning": {"effort": "none"}},
+            id="literal-none",
+        ),
+        *[
+            pytest.param(
+                {"reasoning_effort": effort},
+                effort,
+                {"reasoning": {"effort": effort}},
+                id=effort,
+            )
+            for effort in ("low", "medium", "high", "xhigh", "max")
+        ],
+    ],
+)
+@pytest.mark.parametrize(
     ("output_schema", "expected_format"),
     [
         (None, {"type": "text"}),
@@ -44,16 +68,23 @@ REFUSAL_MESSAGE = SimpleNamespace(
     ],
     ids=["plain-text", "structured-output"],
 )
-async def test_generate(output_schema, expected_format):
+async def test_generate(
+    output_schema, expected_format, provider_options, expected_effort, expected_options
+):
     client = MagicMock(spec=AsyncOpenAI)
     client.responses.create = AsyncMock()
 
-    provider = OpenAIProvider(client=client, model="test-model")
+    model = "gpt-4.1-mini" if expected_effort is None else "gpt-6-luna"
+    provider = OpenAIProvider(client=client, model=model, **provider_options)
+    if expected_effort is None:
+        assert provider._reasoning_effort is None
+    else:
+        assert provider._reasoning_effort == expected_effort
     mock_response = SimpleNamespace(
         status="completed",
         output=[TEXT_MESSAGE],
         output_text="Database connection failed",
-        model="test-model",
+        model=model,
         usage=SimpleNamespace(input_tokens=100, output_tokens=50),
     )
     client.responses.create.return_value = mock_response
@@ -65,20 +96,32 @@ async def test_generate(output_schema, expected_format):
         max_tokens=100,
         output_schema=output_schema,
     )
+    original_request = mock_llm_request.model_dump()
     if output_schema is not None:
-        expected_format = {**expected_format, "schema": output_schema}
+        expected_format = {
+            **expected_format,
+            "schema": original_request["output_schema"],
+        }
 
     llm_response: LLMResponse = await provider.generate(mock_llm_request)
 
-    client.responses.create.assert_awaited_once_with(
+    expected_call = call(
         text={"format": expected_format},
-        model="test-model",
-        input=mock_llm_request.prompt,
-        instructions=mock_llm_request.system_prompt,
-        temperature=mock_llm_request.temperature,
-        max_output_tokens=mock_llm_request.max_tokens,
+        model=model,
+        input=original_request["prompt"],
+        instructions=original_request["system_prompt"],
+        max_output_tokens=original_request["max_tokens"],
         store=False,
+        **expected_options,
     )
+    assert client.responses.create.await_args_list == [expected_call]
+    assert mock_llm_request.model_dump() == original_request
+
+    repeated_response = await provider.generate(mock_llm_request)
+
+    assert client.responses.create.await_args_list == [expected_call, expected_call]
+    assert mock_llm_request.model_dump() == original_request
+    assert repeated_response == llm_response
 
     assert llm_response.text == mock_response.output_text
     assert llm_response.model == mock_response.model

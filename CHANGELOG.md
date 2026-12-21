@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Changed the default OpenAI model to `gpt-6-luna` with reasoning effort `low`. The adapter omits temperature for active reasoning, forwards it for the literal effort `"none"`, and omits the reasoning parameter when the effort is Python `None`.
+- Recorded two GPT-6 Luna migration runs, each scored at 141/150 in a single non-blinded, AI-assisted review. The `low` configuration was selected based on lower observed HTTP latency, fewer output tokens, and complete source citation coverage. See the [evaluation notes](evaluations/README.md#gpt-6-luna-migration) for limitations and follow-up work.
 - Added deterministic extraction of leading `HH:MM:SS` timestamps and a structured timeline in the LLM prompt. Sorting preserves the order of tied timestamps, keeps untimed entries last, and leaves the original evidence sources in input order. Time-of-day ordering is limited to the information in the submitted logs.
 - **Breaking API change.** Investigation evidence now uses `source_references`, a non-empty list of objects containing `source_id` and `excerpt`. Update clients that read the former `source_ids` list.
 - Evidence sources are serialized as structured JSON in the prompt. The validator rejects excerpts that do not occur verbatim in the cited source.

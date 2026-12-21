@@ -47,7 +47,17 @@ uv sync --locked
 cp .env.example .env
 ```
 
-Set `OPENAI_API_KEY` in your local `.env`. Remove the `OPENAI_MODEL` placeholder to use the default `gpt-4.1-mini`, or replace it with a model that supports Structured Outputs. A missing or blank API key prevents application startup.
+Set `OPENAI_API_KEY` in your local `.env`. A missing or blank API key prevents application startup. KaiOps defaults to `gpt-6-luna` with reasoning effort `low`. Set `OPENAI_MODEL` and `OPENAI_REASONING_EFFORT` to override those defaults. Choose a model that supports Structured Outputs and the configured reasoning effort.
+
+| Reasoning effort | SDK reasoning parameter | SDK temperature parameter |
+|---|---|---|
+| Python `None` | Omitted | Forwarded from the LLM request |
+| `"none"` | `{"effort": "none"}` | Forwarded from the LLM request |
+| `"low"`, `"medium"`, `"high"`, `"xhigh"`, `"max"` | Forwarded as `{"effort": "<value>"}` | Omitted |
+
+For a legacy non-reasoning model, set `openai_reasoning_effort=None` when constructing `Settings` in Python. The environment value `none` selects the literal reasoning effort shown in the table.
+
+Both Luna configurations scored 141/150 in the migration review. The `low` run had lower observed end-to-end latency, used fewer output tokens, and cited all 35 sources. Each configuration ran once per case. See the [benchmark results and limitations](evaluations/README.md#gpt-6-luna-migration).
 
 ## Run locally
 
@@ -155,6 +165,7 @@ The tests mock external SDK interactions and require no OpenAI credentials. GitH
 - Use this release for local evaluation with synthetic or redacted data. The analysis route has no application-level authentication or rate limiting.
 - Incident logs and descriptions are sent to the configured OpenAI model. Remove credentials, customer data, and internal identifiers before submitting evidence. The adapter sends `store=False`; review your provider's data handling rules before using operational data.
 - Incident text may contain prompt injection. The system prompt treats incident data as untrusted, and schema validation checks response shape. Engineers should verify the model's conclusions and recommendations before acting.
+- Deterministic validation checks that references resolve and excerpts occur verbatim in their cited sources. Whether evidence supports a conclusion or is classified correctly requires semantic review.
 - OpenAI is the only implemented provider. There is no application-level retry, fallback, or provider routing. The application does not execute remediation actions.
 
 ## Roadmap

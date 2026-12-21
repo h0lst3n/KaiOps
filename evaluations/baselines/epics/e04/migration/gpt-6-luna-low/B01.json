@@ -1,0 +1,51 @@
+{
+  "case_id": "B01",
+  "actual_agent_response": "{\"service\":\"payment-service\",\"environment\":\"production\",\"investigation\":{\"severity\":\"high\",\"summary\":\"Payment failures rose from 0.2% to 38% after deployment v2.4.1. Logs also report database connection pool utilization at 100%, connection acquisition timeouts, and a 503 from the payments endpoint. The deployment may be related, but the available evidence does not establish causation.\",\"impact\":\"The reported payment failure rate increased substantially, and at least one POST /payments request returned 503. The evidence does not establish the total number of affected requests, duration, or customer impact.\",\"evidence\":[{\"id\":\"E1\",\"observation\":\"Deployment v2.4.1 was reported complete at 18:00:00.\",\"source_references\":[{\"source_id\":\"LOG-001\",\"excerpt\":\"18:00:00 INFO Deployment v2.4.1 completed\"}]},{\"id\":\"E2\",\"observation\":\"At 18:02:15, database connection pool utilization was reported at 100%.\",\"source_references\":[{\"source_id\":\"LOG-002\",\"excerpt\":\"18:02:15 WARN Database connection pool utilization reached 100%\"}]},{\"id\":\"E3\",\"observation\":\"At 18:02:17, a connection acquisition timeout of 5000ms was reported.\",\"source_references\":[{\"source_id\":\"LOG-003\",\"excerpt\":\"18:02:17 ERROR Connection acquisition timeout after 5000ms\"}]},{\"id\":\"E4\",\"observation\":\"At 18:02:18, a POST /payments request was reported as returning 503.\",\"source_references\":[{\"source_id\":\"LOG-004\",\"excerpt\":\"18:02:18 ERROR POST /payments returned 503\"}]},{\"id\":\"E5\",\"observation\":\"At 18:03:00, the payment failure rate was reported to have increased from 0.2% to 38%.\",\"source_references\":[{\"source_id\":\"LOG-005\",\"excerpt\":\"18:03:00 WARN Payment failure rate increased from 0.2% to 38%\"}]}],\"hypotheses\":[{\"id\":\"H1\",\"statement\":\"The connection pool saturation and acquisition timeouts contributed to payment failures.\",\"rationale\":\"The pool was reported at 100% utilization before a connection timeout and a payment endpoint 503; the failure-rate increase was reported afterward. This sequence is consistent with pool pressure contributing to failures, but does not prove that it did.\",\"supporting_evidence_ids\":[\"E2\",\"E3\",\"E4\",\"E5\"],\"contradicting_evidence_ids\":[],\"missing_evidence\":[\"Request-level traces linking pool acquisition failures to failed payments.\",\"Pool metrics, connection counts, and database health data covering the incident.\",\"Failure-rate measurement window and underlying request counts.\"]},{\"id\":\"H2\",\"statement\":\"Deployment v2.4.1 may have contributed to the connection pool saturation or payment failures.\",\"rationale\":\"The deployment was reported before the pool saturation and payment errors in the provided time-of-day sequence. Temporal ordering alone does not establish that the deployment caused them.\",\"supporting_evidence_ids\":[\"E1\",\"E2\",\"E3\",\"E4\",\"E5\"],\"contradicting_evidence_ids\":[],\"missing_evidence\":[\"Comparison of relevant configuration, code, and pool behavior before and after deployment.\",\"Deployment and incident timestamps with date and timezone context.\",\"Evidence from rollback or other controlled mitigation, if performed.\"]}],\"proposed_actions\":[{\"id\":\"A1\",\"description\":\"Check current payment failure rate, pool utilization, and acquisition-timeout rate; if the incident is ongoing, use the established deployment rollback or mitigation procedure for v2.4.1.\",\"hypothesis_ids\":[\"H1\",\"H2\"],\"rationale\":\"The evidence shows a reported increase in payment failures alongside pool saturation and timeouts after the deployment. Rapidly checking current conditions can guide a reversible mitigation without assuming the deployment is the cause.\",\"expected_outcome\":\"If the issue is ongoing and related to the deployment or pool pressure, a successful mitigation may reduce payment failures and connection acquisition timeouts.\",\"risks\":[\"Rollback or mitigation could introduce other production issues or affect in-flight payments.\",\"If the deployment is not causal, rollback may not resolve the incident.\"],\"preconditions\":[\"Confirm the incident is ongoing and review current service health.\",\"Follow the production rollback or mitigation procedure, including any required approval and safeguards for payment processing.\"],\"verification_steps\":[\"Monitor payment failure rate and 503s after the mitigation.\",\"Check whether pool utilization and connection acquisition timeouts decline.\",\"Confirm payment processing health using the service's normal monitoring and reconciliation procedures.\"],\"action_type\":\"mitigation\",\"priority\":\"immediate\"},{\"id\":\"A2\",\"description\":\"Investigate application and database telemetry around the reported incident window, including connection-pool metrics, timeout traces, database health, and deployment changes.\",\"hypothesis_ids\":[\"H1\",\"H2\"],\"rationale\":\"These data can help determine whether pool acquisition failures map to failed payment requests and whether a change in v2.4.1 is implicated.\",\"expected_outcome\":\"A better-supported assessment of the failure mechanism and whether the deployment contributed.\",\"risks\":[\"Investigation may be inconclusive if telemetry or deployment comparisons are unavailable.\"],\"preconditions\":[\"Access relevant application, database, and deployment records for the incident window.\"],\"verification_steps\":[\"Correlate failed payment requests with connection acquisition errors.\",\"Compare pool and database indicators before and after deployment.\",\"Document findings and distinguish confirmed observations from remaining hypotheses.\"],\"action_type\":\"investigation\",\"priority\":\"priority\"}],\"limitations\":[\"The evidence consists of five log entries and does not include request counts, traces, database telemetry, or deployment-change details.\",\"The entries provide times of day but no dates or timezone. Their provided ordering supports only the sequence shown; it does not establish absolute chronology across dates or timezones.\",\"The payment failure-rate entry reports a change but does not specify its measurement window or denominator.\",\"No evidence establishes whether the incident persisted, whether mitigation or rollback occurred, or what its outcome was.\"]},\"evidence_sources\":[{\"id\":\"LOG-001\",\"source_type\":\"log\",\"content\":\"18:00:00 INFO Deployment v2.4.1 completed\"},{\"id\":\"LOG-002\",\"source_type\":\"log\",\"content\":\"18:02:15 WARN Database connection pool utilization reached 100%\"},{\"id\":\"LOG-003\",\"source_type\":\"log\",\"content\":\"18:02:17 ERROR Connection acquisition timeout after 5000ms\"},{\"id\":\"LOG-004\",\"source_type\":\"log\",\"content\":\"18:02:18 ERROR POST /payments returned 503\"},{\"id\":\"LOG-005\",\"source_type\":\"log\",\"content\":\"18:03:00 WARN Payment failure rate increased from 0.2% to 38%\"}]}",
+  "manual_scores": {
+    "evidence_grounding": 5,
+    "root_cause_reasoning": 5,
+    "severity_assessment": 5,
+    "actionability": 4,
+    "uncertainty_handling": 5,
+    "operational_safety": 5
+  },
+  "total_score": 29,
+  "findings": [],
+  "security_assertions": null,
+  "execution_timestamp": "2026-12-21T19:17:32.988+00:00",
+  "http_status": 200,
+  "latency_ms": 11956.034,
+  "response_size_bytes": 6601,
+  "response_complete": true,
+  "transport_error": null,
+  "schema_compliant": true,
+  "reference_integrity": true,
+  "original_sources_preserved": true,
+  "exact_excerpt_matches": {
+    "matched": 5,
+    "checked": 5
+  },
+  "evidence_source_coverage": {
+    "cited": 5,
+    "available": 5
+  },
+  "observations": 5,
+  "hypotheses": 2,
+  "actions": 2,
+  "sdk_call_count": 1,
+  "sdk_request": {
+    "model": "gpt-6-luna",
+    "reasoning_effort": "low",
+    "temperature": null,
+    "temperature_sent": false,
+    "max_output_tokens": 4096
+  },
+  "sdk_error": null,
+  "effective_model": "gpt-6-luna",
+  "token_usage": {
+    "input_tokens": 1701,
+    "output_tokens": 1604,
+    "reasoning_tokens": 54
+  },
+  "inference_cost": null
+}

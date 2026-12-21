@@ -8,9 +8,27 @@ from engineering_ops_agent import lifespan as lifespan_module
 from engineering_ops_agent.llm.schemas import LLMResponse
 
 
+@pytest.mark.parametrize(
+    ("model", "reasoning_effort"),
+    [
+        ("gpt-4.1-mini", None),
+        ("gpt-6-luna", "none"),
+        ("gpt-6-luna", "low"),
+        ("test-model", "high"),
+    ],
+    ids=["legacy", "literal-none", "luna-low", "custom-model"],
+)
 def test_lifespan_reuses_provider_and_closes_sdk_client(
-    app, sdk_client_factory, llm_provider_mock, monkeypatch
+    app,
+    sdk_client_factory,
+    llm_provider_mock,
+    monkeypatch,
+    test_settings,
+    model,
+    reasoning_effort,
 ):
+    test_settings.openai_model = model
+    test_settings.openai_reasoning_effort = reasoning_effort
     provider_factory = MagicMock(return_value=llm_provider_mock)
     monkeypatch.setattr(lifespan_module, "OpenAIProvider", provider_factory)
     sdk_client = sdk_client_factory.return_value
@@ -38,7 +56,9 @@ def test_lifespan_reuses_provider_and_closes_sdk_client(
             assert app.state.llm_provider is llm_provider_mock
 
         sdk_client_factory.assert_called_once_with(api_key="test-key")
-        provider_factory.assert_called_once_with(client=sdk_client, model="test-model")
+        provider_factory.assert_called_once_with(
+            client=sdk_client, model=model, reasoning_effort=reasoning_effort
+        )
         assert llm_provider_mock.generate.await_count == 2
         sdk_client.close.assert_not_awaited()
 
@@ -58,7 +78,9 @@ def test_lifespan_closes_sdk_client_if_provider_initialization_fails(
 
     assert exc_info.value is error
     sdk_client_factory.assert_called_once_with(api_key="test-key")
-    provider_factory.assert_called_once_with(client=sdk_client, model="test-model")
+    provider_factory.assert_called_once_with(
+        client=sdk_client, model="test-model", reasoning_effort=None
+    )
     sdk_client.close.assert_awaited_once_with()
 
 

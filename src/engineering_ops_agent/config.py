@@ -1,5 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -8,6 +9,8 @@ from engineering_ops_agent.schemas import Environment
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 
+ReasoningEffort = Literal["none", "low", "medium", "high", "xhigh", "max"]
+
 
 class Settings(BaseSettings):
     app_name: str = "Engineering Ops Agent"
@@ -15,7 +18,8 @@ class Settings(BaseSettings):
     debug: bool = False
     environment: Environment = Environment.DEVELOPMENT
     openai_api_key: SecretStr | None = None
-    openai_model: str = "gpt-4.1-mini"
+    openai_model: str = "gpt-6-luna"
+    openai_reasoning_effort: ReasoningEffort | None = "low"
 
     model_config = SettingsConfigDict(
         env_file=BASE_DIR / ".env", env_file_encoding="utf-8"

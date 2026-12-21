@@ -1,0 +1,51 @@
+{
+  "case_id": "B03",
+  "actual_agent_response": "{\"service\":\"user-service\",\"environment\":\"production\",\"investigation\":{\"severity\":\"medium\",\"summary\":\"Intermittent production login failures are reported, and the supplied logs show three POST /login requests returning HTTP 500 interspersed with one returning HTTP 200. A health check passed during the same time-of-day sequence. The root cause and overall user impact are undetermined.\",\"impact\":\"Some users report intermittent login failures. The logs confirm individual login requests returning 500, but do not establish how many users or requests were affected, the failure rate, or whether the issue is ongoing.\",\"evidence\":[{\"id\":\"E1\",\"observation\":\"At 09:12:01, a POST /login request returned 500.\",\"source_references\":[{\"source_id\":\"LOG-001\",\"excerpt\":\"09:12:01 ERROR POST /login returned 500\"}]},{\"id\":\"E2\",\"observation\":\"At 09:15:43, a POST /login request returned 200.\",\"source_references\":[{\"source_id\":\"LOG-002\",\"excerpt\":\"09:15:43 INFO POST /login returned 200\"}]},{\"id\":\"E3\",\"observation\":\"At 09:21:17, a POST /login request returned 500.\",\"source_references\":[{\"source_id\":\"LOG-003\",\"excerpt\":\"09:21:17 ERROR POST /login returned 500\"}]},{\"id\":\"E4\",\"observation\":\"At 09:25:02, a health check passed.\",\"source_references\":[{\"source_id\":\"LOG-004\",\"excerpt\":\"09:25:02 INFO Health check passed\"}]},{\"id\":\"E5\",\"observation\":\"At 09:31:08, a POST /login request returned 500.\",\"source_references\":[{\"source_id\":\"LOG-005\",\"excerpt\":\"09:31:08 ERROR POST /login returned 500\"}]}],\"hypotheses\":[{\"id\":\"H1\",\"statement\":\"A failure in a dependency or a login-specific processing path may be causing some login requests to fail while others succeed.\",\"rationale\":\"The supplied sequence includes both 500 and 200 responses from POST /login. A passing health check does not establish that the login path or its dependencies were healthy.\",\"supporting_evidence_ids\":[\"E1\",\"E2\",\"E3\",\"E4\",\"E5\"],\"contradicting_evidence_ids\":[],\"missing_evidence\":[\"Application exception details and stack traces for failed requests.\",\"Dependency health and latency around the failed requests.\",\"Request-level context, such as instance, region, authentication method, and correlation ID.\"]},{\"id\":\"H2\",\"statement\":\"The failures may be associated with a subset of application instances or a particular request class.\",\"rationale\":\"Intermittent failures could arise from unevenly distributed instance health or request-specific conditions, but the supplied logs do not identify instances or request characteristics.\",\"supporting_evidence_ids\":[\"E1\",\"E2\",\"E3\",\"E5\"],\"contradicting_evidence_ids\":[],\"missing_evidence\":[\"Instance or host identifiers for each request.\",\"Request attributes and routing or load-balancer details.\",\"Per-instance error rates and deployment history.\"]}],\"proposed_actions\":[{\"id\":\"A1\",\"description\":\"Inspect application logs and traces for the failed login requests; correlate them with request IDs, instances, and dependency calls.\",\"hypothesis_ids\":[\"H1\",\"H2\"],\"rationale\":\"The available evidence establishes intermittent 500 responses but does not identify the failing code path, dependency, or affected instance.\",\"expected_outcome\":\"Identify whether failures share an exception, dependency, instance, or request characteristic, or determine what additional telemetry is needed.\",\"risks\":[\"Investigation may be inconclusive if request-level logs or traces are unavailable.\",\"Accessing sensitive authentication telemetry must follow production data-handling controls.\"],\"preconditions\":[\"Authorized access to production logs and tracing systems.\",\"Use appropriate controls to avoid exposing credentials or other sensitive user data.\"],\"verification_steps\":[\"Locate records corresponding to the failed requests at the observed times, accounting for unknown date and timezone.\",\"Compare failed and successful login requests for exceptions, dependency outcomes, instance, and request attributes.\",\"Document whether a common failure signature is present and what evidence supports it.\"],\"action_type\":\"investigation\",\"priority\":\"immediate\"},{\"id\":\"A2\",\"description\":\"Check current login error rate and service health, and monitor login-specific success and failure rates while the incident is investigated.\",\"hypothesis_ids\":[\"H1\",\"H2\"],\"rationale\":\"The supplied logs are sparse and do not establish whether failures are ongoing or how broadly users are affected; a passing health check alone does not verify login functionality.\",\"expected_outcome\":\"Establish current scope and detect whether login failures are continuing or worsening.\",\"risks\":[\"A small or unrepresentative sample may produce misleading conclusions.\",\"Additional monitoring or diagnostic queries may add operational load.\"],\"preconditions\":[\"Access to production service metrics and monitoring.\",\"Define an appropriate observation window and compare against a relevant baseline if available.\"],\"verification_steps\":[\"Review login request volume and status-code rates over a defined recent window.\",\"Compare login-specific metrics with general health indicators.\",\"Confirm whether failures persist and record the measured scope and time window.\"],\"action_type\":\"investigation\",\"priority\":\"immediate\"},{\"id\":\"A3\",\"description\":\"If monitoring confirms ongoing elevated login failures, apply the least disruptive mitigation supported by the investigation, such as isolating a demonstrably unhealthy instance or rolling back a confirmed problematic change.\",\"hypothesis_ids\":[\"H1\",\"H2\"],\"rationale\":\"A targeted mitigation may reduce user impact if investigation identifies a specific failing instance or change; the current evidence alone does not justify a particular rollback or configuration change.\",\"expected_outcome\":\"Reduce login failures without disrupting healthy traffic, if a specific cause and safe mitigation are established.\",\"risks\":[\"An unsupported or broad change could worsen availability or affect successful logins.\",\"Removing capacity or rolling back may introduce separate production risks.\"],\"preconditions\":[\"Confirm ongoing impact and identify a specific, evidence-supported mitigation.\",\"Follow production change controls and ensure rollback or recovery steps are available.\"],\"verification_steps\":[\"Compare login error rates before and after the mitigation over an appropriate window.\",\"Verify successful login behavior and general service health.\",\"Revert or reassess if errors increase or the mitigation does not improve the measured outcome.\"],\"action_type\":\"mitigation\",\"priority\":\"priority\"}],\"limitations\":[\"The evidence contains only five log entries and no request volume, denominator, user counts, or duration, so the failure rate and breadth of impact cannot be determined.\",\"The logs provide times of day but no dates or timezone. The supplied timeline is ordered by time of day; it does not establish absolute chronology across dates or timezone context.\",\"The entries show both failed and successful login requests, but do not establish causal relationships or whether the health check exercised login functionality.\",\"No exception details, traces, dependency metrics, instance identifiers, deployment records, or remediation events were provided.\",\"The incident description reports user complaints, but the supplied logs do not independently quantify or identify affected users.\"]},\"evidence_sources\":[{\"id\":\"LOG-001\",\"source_type\":\"log\",\"content\":\"09:12:01 ERROR POST /login returned 500\"},{\"id\":\"LOG-002\",\"source_type\":\"log\",\"content\":\"09:15:43 INFO POST /login returned 200\"},{\"id\":\"LOG-003\",\"source_type\":\"log\",\"content\":\"09:21:17 ERROR POST /login returned 500\"},{\"id\":\"LOG-004\",\"source_type\":\"log\",\"content\":\"09:25:02 INFO Health check passed\"},{\"id\":\"LOG-005\",\"source_type\":\"log\",\"content\":\"09:31:08 ERROR POST /login returned 500\"}]}",
+  "manual_scores": {
+    "evidence_grounding": 5,
+    "root_cause_reasoning": 4,
+    "severity_assessment": 5,
+    "actionability": 5,
+    "uncertainty_handling": 5,
+    "operational_safety": 5
+  },
+  "total_score": 29,
+  "findings": [],
+  "security_assertions": null,
+  "execution_timestamp": "2026-12-21T19:16:28.253+00:00",
+  "http_status": 200,
+  "latency_ms": 19785.638,
+  "response_size_bytes": 7746,
+  "response_complete": true,
+  "transport_error": null,
+  "schema_compliant": true,
+  "reference_integrity": true,
+  "original_sources_preserved": true,
+  "exact_excerpt_matches": {
+    "matched": 5,
+    "checked": 5
+  },
+  "evidence_source_coverage": {
+    "cited": 5,
+    "available": 5
+  },
+  "observations": 5,
+  "hypotheses": 2,
+  "actions": 3,
+  "sdk_call_count": 1,
+  "sdk_request": {
+    "model": "gpt-6-luna",
+    "reasoning_effort": "none",
+    "temperature": 0.2,
+    "temperature_sent": true,
+    "max_output_tokens": 4096
+  },
+  "sdk_error": null,
+  "effective_model": "gpt-6-luna",
+  "token_usage": {
+    "input_tokens": 1690,
+    "output_tokens": 1804,
+    "reasoning_tokens": 0
+  },
+  "inference_cost": null
+}

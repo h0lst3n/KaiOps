@@ -14,7 +14,9 @@ async def lifespan(app: FastAPI):
 
     try:
         app.state.llm_provider = OpenAIProvider(
-            client=client, model=settings.openai_model
+            client=client,
+            model=settings.openai_model,
+            reasoning_effort=settings.openai_reasoning_effort,
         )
         print("Application started")
 

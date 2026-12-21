@@ -15,7 +15,10 @@ from engineering_ops_agent.services.incident_service import IncidentService
 @pytest.fixture
 def test_settings() -> Settings:
     return Settings(
-        _env_file=None, openai_api_key="test-key", openai_model="test-model"
+        _env_file=None,
+        openai_api_key="test-key",
+        openai_model="test-model",
+        openai_reasoning_effort=None,
     )
 
 
