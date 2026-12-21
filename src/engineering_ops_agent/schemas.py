@@ -27,13 +27,6 @@ class EvidenceSourceType(StrEnum):
     LOG = "log"
 
 
-class TimelineEntry(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    source_id: NonEmptyString
-    time_of_day: time | None
-
-
 class ActionType(StrEnum):
     INVESTIGATION = "investigation"
     MITIGATION = "mitigation"
@@ -45,6 +38,13 @@ class ActionPriority(StrEnum):
     IMMEDIATE = "immediate"
     PRIORITY = "priority"
     PLANNED = "planned"
+
+
+class TimelineEntry(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source_id: NonEmptyString
+    time_of_day: time | None
 
 
 class IncidentRequest(BaseModel):
