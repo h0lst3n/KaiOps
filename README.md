@@ -22,6 +22,8 @@ The service parses the model output and checks that entity IDs are unique within
 
 The system prompt asks for testable hypotheses, evidence classified against each hypothesis, and a distinction between incident onset and contributing factors. Engineers still need to assess whether the cited evidence supports the model's conclusions.
 
+Each hypothesis now requires `confidence` and a non-blank `confidence_rationale`. Clients that validate hypotheses against the earlier schema should update their models. Confidence is a qualitative assessment with four levels: `high`, `medium`, `low`, and `insufficient_evidence`. It represents the model's assessment of the available evidence and has no calibrated probability interpretation. The `supporting_evidence_ids` field remains required and may be empty. High and medium confidence require support, low confidence requires evidence of either polarity, and insufficient evidence permits both lists to be empty.
+
 ```text
 src/engineering_ops_agent/
 ├── main.py                 FastAPI app, health route, and HTTP error mapping
@@ -120,7 +122,9 @@ The `IncidentResponse` contains the investigation and the source records it can 
         "rationale": "The timing makes pool exhaustion a plausible contributor.",
         "supporting_evidence_ids": ["EVID-001"],
         "contradicting_evidence_ids": [],
-        "missing_evidence": ["Connection pool utilization and checkout error rates around the deployment."]
+        "missing_evidence": ["Connection pool utilization and checkout error rates around the deployment."],
+        "confidence": "low",
+        "confidence_rationale": "The sequence supports a possible contribution, with no utilization metrics to establish causality."
       }
     ],
     "proposed_actions": [
@@ -174,7 +178,7 @@ In the [E05 benchmark](evaluations/README.md#baseline-e05), all five responses p
 
 ## Roadmap
 
-- Evaluate in E06 whether requiring at least one supporting evidence ID encourages weak evidence associations for plausible hypotheses that lack direct support. This remains an open question.
+- Evaluate semantic confidence and empirical calibration, expand confidence-level coverage, and measure quality and inference cost across repeated runs. See the [E06 benchmark and E12 follow-up](evaluations/README.md#baseline-e06).
 - Add evaluation fixtures and telemetry for analysis quality, latency, and token use.
 - Add more provider adapters and evaluate retry, fallback, and routing policies.
 - Retrieve relevant runbooks and past incidents, and explore GitHub integration and MCP tools.

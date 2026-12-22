@@ -27,6 +27,13 @@ class EvidenceSourceType(StrEnum):
     LOG = "log"
 
 
+class HypothesisConfidence(StrEnum):
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+    INSUFFICIENT_EVIDENCE = "insufficient_evidence"
+
+
 class ActionType(StrEnum):
     INVESTIGATION = "investigation"
     MITIGATION = "mitigation"
@@ -83,9 +90,11 @@ class Hypothesis(BaseModel):
     id: NonEmptyString
     statement: NonEmptyString
     rationale: NonEmptyString
-    supporting_evidence_ids: NonEmptyList[NonEmptyString]
+    supporting_evidence_ids: list[NonEmptyString]
     contradicting_evidence_ids: list[NonEmptyString]
     missing_evidence: list[NonEmptyString]
+    confidence: HypothesisConfidence
+    confidence_rationale: NonBlankString
 
 
 class ProposedAction(BaseModel):

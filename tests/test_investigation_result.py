@@ -32,6 +32,8 @@ COMPLETE_INVESTIGATION = {
             "supporting_evidence_ids": ["EVID-001"],
             "contradicting_evidence_ids": [],
             "missing_evidence": ["Database connection count before the incident"],
+            "confidence": "medium",
+            "confidence_rationale": "Timing supports the hypothesis, with limited metrics.",
         },
     ],
     "proposed_actions": [
@@ -171,3 +173,16 @@ def test_investigation_result_json_schema_references_nested_definitions():
             schema["properties"][collection]["items"]["$ref"] == f"#/$defs/{model_name}"
         )
         assert schema["$defs"][model_name]["type"] == "object"
+
+
+def test_investigation_result_schema_exposes_hypothesis_confidence():
+    definitions = InvestigationResult.model_json_schema()["$defs"]
+    hypothesis = definitions["Hypothesis"]
+    assert {"confidence", "confidence_rationale"} <= set(hypothesis["required"])
+    properties = hypothesis["properties"]
+    assert properties["confidence"]["$ref"] == "#/$defs/HypothesisConfidence"
+    assert properties["confidence_rationale"]["type"] == "string"
+    assert properties["confidence_rationale"]["pattern"] == r"\S"
+    confidence = definitions["HypothesisConfidence"]
+    assert confidence["type"] == "string"
+    assert set(confidence["enum"]) == {"high", "medium", "low", "insufficient_evidence"}

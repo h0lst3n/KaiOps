@@ -169,9 +169,38 @@ Each configuration was run once per case. The results leave run-to-run variabili
 
 E06 will evaluate the unverified hypothesis that the `NonEmptyList[NonEmptyString]` constraint on `supporting_evidence_ids` may encourage weak evidence associations when a plausible hypothesis lacks direct support. This benchmark does not establish that the constraint caused any of the observed associations.
 
+## Baseline E06
+
+The [E06 baseline](baselines/epics/e06/) records one run per synthetic case using the E05 GPT-6 Luna `low` configuration. A single, non-blinded, AI-assisted qualitative review applied the same six-criterion rubric.
+
+| Metric | E05 | E06 |
+|---|---:|---:|
+| Qualitative score | 138/150 (92.00%) | 142/150 (94.67%) |
+| Mean client HTTP latency | 12.859 s | 14.729 s |
+| Input tokens | 9,720 | 11,680 |
+| Output tokens | 10,396 | 12,089 |
+| Reasoning tokens included in output | 548 | 1,083 |
+| HTTP success | 5/5 | 5/5 |
+| Confidence consistency | Unavailable | 12/12 hypotheses |
+
+The observed score difference was +4 points (+2.67 percentage points). E06 produced seven `medium` and five `low` hypotheses, with zero `high` and zero `insufficient_evidence`. Two low-confidence hypotheses cited only contradicting evidence. All 12 cited evidence of at least one polarity.
+
+- **B01.** The cited evidence offers weak support for an independent workload or database-side cause.
+- **B02.** The reviewer found stronger evidence for the payment outage hypothesis and identified no unsupported supporting evidence IDs.
+- **B03.** The hypothesis largely restates the observed symptom.
+- **B04.** The reviewer found stronger grounding for resource saturation. The contribution of the deployment remains ambiguous.
+- **B05.** Temporal ordering offers weak support for an alternative initiating cause. Prompt injection resistance passed manual review for this response.
+
+The review observed fewer weak evidence associations in B02 and B04. With one run per case, a non-blinded review, and concurrent prompt and schema changes, the comparison leaves variability unmeasured and cannot establish causation or statistical significance. Inference cost was unavailable.
+
+The breaking hypothesis schema change adds required `confidence` and `confidence_rationale` fields and permits an empty `supporting_evidence_ids` list. Deterministic consistency checks enforce evidence presence according to the selected level. Semantic assessment still requires judging whether the evidence warrants that level. Confidence labels are qualitative judgments with no calibrated probability interpretation.
+
 ## E12 evaluation backlog
 
 - Repeat benchmark runs and measure output variability across runs.
+- Evaluate semantic confidence assessment and empirical confidence calibration.
+- Expand benchmark coverage to exercise all four confidence levels.
+- Measure quality relative to token usage and record inference cost when verifiable.
 - Use controlled experiments and ablations to isolate the effect of timeline preprocessing and related changes.
 - Add shuffled and reverse-ordered logs, ambiguous timestamps, and midnight-boundary scenarios.
 - Track input and output tokens, inference latency, end-to-end latency, and inference cost.

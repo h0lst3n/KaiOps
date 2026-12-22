@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Breaking API change.** Hypotheses now require a qualitative `confidence` level and a non-blank `confidence_rationale`. The required `supporting_evidence_ids` list may be empty. The investigation validator enforces evidence requirements for each confidence level.
+- Recorded E06 at 142/150 versus 138/150 for E05. All 12 E06 hypotheses met the deterministic confidence rules. See the [benchmark results](evaluations/README.md#baseline-e06) for token usage, review findings, and limitations.
 - Added deterministic hypothesis evidence polarity validation. An evidence ID that appears in both roles for the same hypothesis causes HTTP 502 with `LLM_INVALID_RESPONSE`. Updated the system prompt to encourage testable hypotheses, careful evidence classification, and separation of incident onset from contributing factors.
 - Recorded the E05 benchmark at 138/150 versus 141/150 for the E04 GPT-6 Luna `low` run. Polarity checks passed in all five E05 responses and in four E04 responses when checked retrospectively. See the [E05 evaluation](evaluations/README.md#baseline-e05) for review limitations and the E06 follow-up.
 - Changed the default OpenAI model to `gpt-6-luna` with reasoning effort `low`. The adapter omits temperature for active reasoning, forwards it for the literal effort `"none"`, and omits the reasoning parameter when the effort is Python `None`.

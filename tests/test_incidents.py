@@ -53,6 +53,8 @@ LLM_INVESTIGATION = {
             "supporting_evidence_ids": ["EVID-001"],
             "contradicting_evidence_ids": [],
             "missing_evidence": ["Database availability metrics"],
+            "confidence": "low",
+            "confidence_rationale": "Only one connection timeout was observed.",
         },
     ],
     "proposed_actions": [
@@ -77,6 +79,16 @@ LLM_INVESTIGATION_WITH_POLARITY_CONFLICT = {
         {
             **LLM_INVESTIGATION["hypotheses"][0],
             "contradicting_evidence_ids": ["EVID-001"],
+        }
+    ],
+}
+LLM_INVESTIGATION_WITH_CONFIDENCE_CONFLICT = {
+    **LLM_INVESTIGATION,
+    "hypotheses": [
+        {
+            **LLM_INVESTIGATION["hypotheses"][0],
+            "confidence": "high",
+            "supporting_evidence_ids": [],
         }
     ],
 }
@@ -105,9 +117,28 @@ def test_analyze_incident_validation(client: TestClient, payload: dict):
     assert response.status_code == 422, response.text
 
 
-def test_analyze_incident(client: TestClient, llm_provider_mock: AsyncMock):
+@pytest.mark.parametrize(
+    "hypothesis_overrides",
+    [
+        {},
+        {
+            "confidence": "insufficient_evidence",
+            "confidence_rationale": "No direct evidence supports a connectivity issue.",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [],
+        },
+    ],
+    ids=["with-evidence", "insufficient-evidence-without-references"],
+)
+def test_analyze_incident(
+    client: TestClient, llm_provider_mock: AsyncMock, hypothesis_overrides
+):
+    investigation = {
+        **LLM_INVESTIGATION,
+        "hypotheses": [{**LLM_INVESTIGATION["hypotheses"][0], **hypothesis_overrides}],
+    }
     llm_provider_mock.generate.return_value = LLMResponse(
-        text=json.dumps(LLM_INVESTIGATION),
+        text=json.dumps(investigation),
         provider="openai",
         model="open-ai-test-model",
     )
@@ -120,7 +151,7 @@ def test_analyze_incident(client: TestClient, llm_provider_mock: AsyncMock):
     assert response.json() == {
         "service": SERVICE_NAME,
         "environment": ENV_NAME.value,
-        "investigation": LLM_INVESTIGATION,
+        "investigation": investigation,
         "evidence_sources": EXPECTED_SOURCES,
     }
 
@@ -348,6 +379,7 @@ def test_analyze_with_llm_provider(
             }
         ),
         json.dumps(LLM_INVESTIGATION_WITH_POLARITY_CONFLICT),
+        json.dumps(LLM_INVESTIGATION_WITH_CONFIDENCE_CONFLICT),
     ],
     ids=[
         "malformed-json",
@@ -357,6 +389,7 @@ def test_analyze_with_llm_provider(
         "unknown-source",
         "invalid-excerpt",
         "evidence-polarity-conflict",
+        "evidence-confidence-conflict",
     ],
 )
 def test_analyze_incident_rejects_invalid_llm_response(
@@ -627,6 +660,29 @@ async def test_incident_service_rejects_conflicting_hypothesis_evidence(
 
 
 @pytest.mark.asyncio
+async def test_incident_service_chains_hypothesis_confidence_error(
+    llm_provider_mock: AsyncMock,
+):
+    llm_text = json.dumps(LLM_INVESTIGATION_WITH_CONFIDENCE_CONFLICT)
+    InvestigationResult.model_validate_json(llm_text)
+    llm_provider_mock.generate.return_value = LLMResponse(
+        text=llm_text, provider="openai", model="open-ai-test-model"
+    )
+    incident = IncidentRequest(
+        service=SERVICE_NAME, environment=ENV_NAME, logs=LOGS_MOCK
+    )
+
+    with pytest.raises(LLMInvalidResponseError) as error:
+        await IncidentService(llm_provider_mock).analyze(incident)
+
+    cause = error.value.__cause__
+    assert cause is error.value.__context__
+    assert type(cause) is ValueError
+    assert str(cause) == "Hypothesis HYP-001 has no supporting evidence"
+    llm_provider_mock.generate.assert_awaited_once()
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("collection", "field", "unknown_id"),
     [
@@ -726,3 +782,25 @@ def test_incident_openapi_exposes_required_source_references(client: TestClient)
     for field in ("source_id", "excerpt"):
         assert reference["properties"][field]["type"] == "string"
         assert reference["properties"][field]["pattern"] == r"\S"
+
+
+def test_incident_openapi_exposes_hypothesis_confidence(client: TestClient):
+    response = client.get("/openapi.json")
+
+    assert response.status_code == 200
+    components = response.json()["components"]["schemas"]
+    assert (
+        components["InvestigationResult"]["properties"]["hypotheses"]["items"]["$ref"]
+        == "#/components/schemas/Hypothesis"
+    )
+    hypothesis = components["Hypothesis"]
+    assert {"confidence", "confidence_rationale"} <= set(hypothesis["required"])
+    properties = hypothesis["properties"]
+    assert (
+        properties["confidence"]["$ref"] == "#/components/schemas/HypothesisConfidence"
+    )
+    assert properties["confidence_rationale"]["type"] == "string"
+    assert properties["confidence_rationale"]["pattern"] == r"\S"
+    confidence = components["HypothesisConfidence"]
+    assert confidence["type"] == "string"
+    assert set(confidence["enum"]) == {"high", "medium", "low", "insufficient_evidence"}

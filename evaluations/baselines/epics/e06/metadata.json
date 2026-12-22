@@ -1,0 +1,122 @@
+{
+  "application_version": "0.1.0",
+  "evaluation_date": "2026-12-22",
+  "evaluation_method": "manual exploratory evaluation",
+  "dataset_type": "synthetic",
+  "runs_per_case": 1,
+  "number_of_cases": 5,
+  "total_score": 142,
+  "maximum_score": 150,
+  "overall_score_percent": 94.67,
+  "provider": "openai",
+  "model": "gpt-6-luna",
+  "requested_model": "gpt-6-luna",
+  "effective_models": [
+    "gpt-6-luna"
+  ],
+  "configuration": {
+    "application_environment": "staging",
+    "reasoning_effort": "low",
+    "request_temperature": 0.2,
+    "sdk_temperature": null,
+    "sdk_temperature_sent": false,
+    "max_output_tokens": 4096,
+    "sdk_max_retries": 0
+  },
+  "commit_sha": "ab9ada5441e6371c41eb00c462ba75a90772cd24",
+  "commit_scope": "Source checkout HEAD at benchmark start. The isolated runtime loaded the working tree.",
+  "runtime_build_sha": null,
+  "system_prompt_sha256": "4550f04775edee28ff48512067b34dbc6f4bfcee1c6f77e5f2e030cd4e4c5bda",
+  "structured_output_schema_sha256": "ea5df5bd67e0a233e4b58ddc4cfc6d93575994b078684424ea305169e683a82d",
+  "comparison_baseline": "evaluations/baselines/epics/e05",
+  "requests_sequential": true,
+  "working_tree_dirty": true,
+  "working_tree_status": [
+    "M .vscode/settings.json",
+    " M src/engineering_ops_agent/agents/incident/agent.md",
+    " M src/engineering_ops_agent/schemas.py",
+    " M src/engineering_ops_agent/services/investigation_validator.py",
+    " M tests/test_hypothesis.py",
+    " M tests/test_incidents.py",
+    " M tests/test_investigation_result.py",
+    " M tests/test_investigation_validator.py"
+  ],
+  "started_at": "2026-12-22T18:20:33.199+00:00",
+  "completed_at": "2026-12-22T18:21:47.188+00:00",
+  "latency": {
+    "unit": "ms",
+    "scope": "Client HTTP round trip through reading the response body",
+    "location": "Per-case latency_ms"
+  },
+  "token_usage": {
+    "input_tokens": 11680,
+    "output_tokens": 12089,
+    "reasoning_tokens": 1083
+  },
+  "inference_cost": null,
+  "retries": 0,
+  "supplementary_metrics": {
+    "http_success": 5,
+    "schema_compliant": 5,
+    "reference_integrity": 5,
+    "hypothesis_evidence_polarity": {
+      "passed": 5,
+      "checked": 5
+    },
+    "hypothesis_confidence_consistency": {
+      "passed": 5,
+      "checked": 5
+    },
+    "confidence_distribution": {
+      "high": 0,
+      "medium": 7,
+      "low": 5,
+      "insufficient_evidence": 0
+    },
+    "without_support_by_confidence": {
+      "high": 0,
+      "medium": 0,
+      "low": 2,
+      "insufficient_evidence": 0
+    },
+    "without_any_evidence_references": 0,
+    "provider_output_validation": {
+      "schema_compliant": {
+        "passed": 5,
+        "checked": 5
+      },
+      "hypothesis_confidence_consistency": {
+        "passed": 5,
+        "checked": 5
+      },
+      "hypothesis_evidence_polarity": {
+        "passed": 5,
+        "checked": 5
+      }
+    },
+    "original_sources_preserved": 5,
+    "exact_excerpt_matches": {
+      "matched": 34,
+      "checked": 34
+    },
+    "evidence_source_coverage": {
+      "cited": 34,
+      "available": 35
+    },
+    "source_coverage_scope": "Structured HTTP responses that could be validated",
+    "observations": 33,
+    "hypotheses": 12,
+    "actions": 15,
+    "mean_http_latency_seconds": 14.729,
+    "response_size_bytes": 49017,
+    "token_usage": {
+      "input_tokens": 11680,
+      "output_tokens": 12089,
+      "reasoning_tokens": 1083
+    },
+    "inference_cost": null,
+    "requests": 5,
+    "retries": 0
+  },
+  "manual_review_method": "Single, non-blinded, AI-assisted qualitative review"
+}

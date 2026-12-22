@@ -1,4 +1,5 @@
 import re
+from unittest.mock import Mock
 
 import pytest
 
@@ -6,10 +7,13 @@ from engineering_ops_agent.schemas import (
     EvidenceReference,
     EvidenceSource,
     EvidenceSourceType,
+    HypothesisConfidence,
     InvestigationResult,
 )
+from engineering_ops_agent.services import investigation_validator
 from engineering_ops_agent.services.investigation_validator import (
     validate_evidence_references,
+    validate_hypothesis_confidence,
     validate_hypothesis_evidence,
     validate_investigation,
     validate_references,
@@ -73,6 +77,8 @@ def investigation():
                     "missing_evidence": [
                         "Database connection count before the incident"
                     ],
+                    "confidence": "medium",
+                    "confidence_rationale": "Timing is consistent with pool saturation.",
                 },
             ],
             "proposed_actions": [
@@ -234,6 +240,58 @@ def test_validate_evidence_references_does_not_mutate_inputs(sources_dict):
     assert sources_dict == original_sources
 
 
+@pytest.mark.parametrize("confidence", list(HypothesisConfidence))
+@pytest.mark.parametrize(
+    ("has_support", "has_contradiction", "expected_errors"),
+    [
+        pytest.param(True, True, {}, id="both"),
+        pytest.param(True, False, {}, id="support-only"),
+        pytest.param(
+            False,
+            True,
+            {
+                HypothesisConfidence.HIGH: "has no supporting evidence",
+                HypothesisConfidence.MEDIUM: "has no supporting evidence",
+            },
+            id="contradiction-only",
+        ),
+        pytest.param(
+            False,
+            False,
+            {
+                HypothesisConfidence.HIGH: "has no supporting evidence",
+                HypothesisConfidence.MEDIUM: "has no supporting evidence",
+                HypothesisConfidence.LOW: "has no evidence",
+            },
+            id="neither",
+        ),
+    ],
+)
+def test_validate_hypothesis_confidence(
+    investigation, confidence, has_support, has_contradiction, expected_errors
+):
+    hypothesis = investigation.hypotheses[0]
+    hypothesis.confidence = confidence
+    supporting_ids = ["EVID-001"] if has_support else []
+    contradicting_ids = ["EVID-002"] if has_contradiction else []
+    hypothesis.supporting_evidence_ids = supporting_ids
+    hypothesis.contradicting_evidence_ids = contradicting_ids
+    original_hypothesis = hypothesis.model_dump()
+
+    expected_error = expected_errors.get(confidence)
+    if expected_error is None:
+        validate_hypothesis_confidence(hypothesis)
+    else:
+        with pytest.raises(ValueError) as error:
+            validate_hypothesis_confidence(hypothesis)
+
+        assert str(error.value) == f"Hypothesis {hypothesis.id} {expected_error}"
+
+    assert hypothesis.model_dump() == original_hypothesis
+    assert hypothesis.supporting_evidence_ids is supporting_ids
+    assert hypothesis.contradicting_evidence_ids is contradicting_ids
+
+
 @pytest.mark.parametrize(
     "contradicting_ids",
     [["EVID-003", "EVID-002"], []],
@@ -295,6 +353,109 @@ def test_validate_investigation_accepts_valid_relationships_without_mutation(
 
     assert investigation.model_dump() == original_investigation
     assert [source.model_dump() for source in evidence_sources] == original_sources
+
+
+@pytest.mark.parametrize(
+    ("confidence", "supporting_ids", "contradicting_ids"),
+    [
+        (HypothesisConfidence.HIGH, ["EVID-001"], []),
+        (HypothesisConfidence.LOW, [], ["EVID-002"]),
+        (HypothesisConfidence.INSUFFICIENT_EVIDENCE, [], []),
+    ],
+    ids=[
+        "high-with-support",
+        "low-with-contradiction",
+        "insufficient-without-evidence",
+    ],
+)
+def test_validate_investigation_accepts_consistent_confidence_without_mutation(
+    investigation, evidence_sources, confidence, supporting_ids, contradicting_ids
+):
+    hypothesis = investigation.hypotheses[0]
+    hypothesis.confidence = confidence
+    hypothesis.supporting_evidence_ids = supporting_ids.copy()
+    hypothesis.contradicting_evidence_ids = contradicting_ids.copy()
+    original_investigation = investigation.model_dump()
+    original_sources = [source.model_dump() for source in evidence_sources]
+
+    validate_investigation(investigation, evidence_sources)
+
+    assert investigation.model_dump() == original_investigation
+    assert [source.model_dump() for source in evidence_sources] == original_sources
+
+
+@pytest.mark.parametrize(
+    ("confidence", "contradicting_ids", "hypothesis_id", "expected_error"),
+    [
+        (
+            HypothesisConfidence.HIGH,
+            ["EVID-002"],
+            "HYP-001",
+            "has no supporting evidence",
+        ),
+        (HypothesisConfidence.MEDIUM, [], "HYP-001", "has no supporting evidence"),
+        (HypothesisConfidence.LOW, [], "HYP-001", "has no evidence"),
+        (HypothesisConfidence.HIGH, [], "HYP-002", "has no supporting evidence"),
+    ],
+    ids=[
+        "high-without-support",
+        "medium-without-support",
+        "low-without-evidence",
+        "subsequent-hypothesis",
+    ],
+)
+def test_validate_investigation_rejects_inconsistent_confidence_without_mutation(
+    investigation,
+    evidence_sources,
+    confidence,
+    contradicting_ids,
+    hypothesis_id,
+    expected_error,
+):
+    hypothesis = investigation.hypotheses[0]
+    if hypothesis_id != hypothesis.id:
+        hypothesis = hypothesis.model_copy(update={"id": hypothesis_id}, deep=True)
+        investigation.hypotheses.append(hypothesis)
+    hypothesis.confidence = confidence
+    hypothesis.supporting_evidence_ids = []
+    hypothesis.contradicting_evidence_ids = contradicting_ids.copy()
+    original_investigation = investigation.model_dump()
+    original_sources = [source.model_dump() for source in evidence_sources]
+
+    with pytest.raises(ValueError) as error:
+        validate_investigation(investigation, evidence_sources)
+
+    assert str(error.value) == f"Hypothesis {hypothesis_id} {expected_error}"
+    assert investigation.model_dump() == original_investigation
+    assert [source.model_dump() for source in evidence_sources] == original_sources
+
+
+def test_validate_investigation_checks_hypothesis_references_before_confidence(
+    investigation, evidence_sources
+):
+    hypothesis = investigation.hypotheses[0]
+    hypothesis.confidence = HypothesisConfidence.HIGH
+    hypothesis.supporting_evidence_ids.clear()
+    hypothesis.contradicting_evidence_ids = ["EVID-999"]
+
+    with pytest.raises(ValueError, match=r"^Invalid reference ID: EVID-999$"):
+        validate_investigation(investigation, evidence_sources)
+
+
+def test_validate_investigation_checks_polarity_before_confidence(
+    investigation, evidence_sources, monkeypatch
+):
+    hypothesis = investigation.hypotheses[0]
+    hypothesis.contradicting_evidence_ids.append("EVID-001")
+    confidence_validator = Mock(wraps=validate_hypothesis_confidence)
+    monkeypatch.setattr(
+        investigation_validator, "validate_hypothesis_confidence", confidence_validator
+    )
+
+    with pytest.raises(ValueError, match=r"HYP-001.*EVID-001"):
+        validate_investigation(investigation, evidence_sources)
+
+    confidence_validator.assert_not_called()
 
 
 def test_validate_investigation_allows_opposite_polarity_across_hypotheses(
