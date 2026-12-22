@@ -3,6 +3,7 @@ from collections.abc import Iterable
 from engineering_ops_agent.schemas import (
     EvidenceReference,
     EvidenceSource,
+    Hypothesis,
     InvestigationResult,
 )
 
@@ -49,6 +50,18 @@ def validate_evidence_references(
             raise ValueError(f"Unknown source ID: {reference.source_id}")
 
 
+def validate_hypothesis_evidence(
+    hypothesis: Hypothesis,
+) -> None:
+    crossed_ids = set(hypothesis.supporting_evidence_ids) & set(
+        hypothesis.contradicting_evidence_ids
+    )
+    if crossed_ids:
+        raise ValueError(
+            f"Hypothesis ID: {hypothesis.id}. Evidences conflict IDs: {'\n'.join(sorted(crossed_ids))}"
+        )
+
+
 def validate_investigation(
     investigation: InvestigationResult,
     evidence_sources: list[EvidenceSource],
@@ -66,6 +79,7 @@ def validate_investigation(
     for hypothesis in investigation.hypotheses:
         validate_references(hypothesis.supporting_evidence_ids, valid_evidence_ids)
         validate_references(hypothesis.contradicting_evidence_ids, valid_evidence_ids)
+        validate_hypothesis_evidence(hypothesis)
 
     for action in investigation.proposed_actions:
         validate_references(action.hypothesis_ids, valid_hypothesis_ids)

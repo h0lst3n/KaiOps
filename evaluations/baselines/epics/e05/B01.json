@@ -1,0 +1,58 @@
+{
+  "case_id": "B01",
+  "actual_agent_response": "{\"service\":\"payment-service\",\"environment\":\"production\",\"investigation\":{\"severity\":\"high\",\"summary\":\"Production payment failures rose from 0.2% to 38% after deployment v2.4.1. Logs also show database connection-pool utilization at 100%, followed by connection-acquisition timeouts and HTTP 503 responses. The evidence indicates a serious payment-service incident, but does not establish the deployment as the cause.\",\"impact\":\"The logged payment failure rate increased substantially, and POST /payments requests returned 503. The number of affected customers, transaction volume, duration, and financial impact are not provided.\",\"evidence\":[{\"id\":\"E1\",\"observation\":\"A log records deployment v2.4.1 as completed at 18:00:00.\",\"source_references\":[{\"source_id\":\"LOG-001\",\"excerpt\":\"18:00:00 INFO Deployment v2.4.1 completed\"}]},{\"id\":\"E2\",\"observation\":\"At 18:02:15, database connection-pool utilization was reported at 100%.\",\"source_references\":[{\"source_id\":\"LOG-002\",\"excerpt\":\"18:02:15 WARN Database connection pool utilization reached 100%\"}]},{\"id\":\"E3\",\"observation\":\"At 18:02:17, a connection acquisition attempt timed out after 5000ms.\",\"source_references\":[{\"source_id\":\"LOG-003\",\"excerpt\":\"18:02:17 ERROR Connection acquisition timeout after 5000ms\"}]},{\"id\":\"E4\",\"observation\":\"At 18:02:18, a POST /payments request returned HTTP 503.\",\"source_references\":[{\"source_id\":\"LOG-004\",\"excerpt\":\"18:02:18 ERROR POST /payments returned 503\"}]},{\"id\":\"E5\",\"observation\":\"At 18:03:00, the logged payment failure rate increased from 0.2% to 38%.\",\"source_references\":[{\"source_id\":\"LOG-005\",\"excerpt\":\"18:03:00 WARN Payment failure rate increased from 0.2% to 38%\"}]}],\"hypotheses\":[{\"id\":\"H1\",\"statement\":\"A change introduced in deployment v2.4.1 caused or contributed to increased database connection demand, exhausting the connection pool and increasing payment failures.\",\"rationale\":\"The deployment is logged before pool saturation, acquisition timeouts, a 503, and the reported failure-rate increase. This ordering makes a deployment-related change plausible, but timing alone does not demonstrate causation.\",\"supporting_evidence_ids\":[\"E1\",\"E2\",\"E3\",\"E4\",\"E5\"],\"contradicting_evidence_ids\":[],\"missing_evidence\":[\"Comparison of database connection usage, request volume, and payment failures before and after the deployment.\",\"Deployment diff, configuration changes, and application-level connection-pool settings.\",\"Whether the symptoms persist after rollback or change when traffic is shifted away from the deployed version.\"]},{\"id\":\"H2\",\"statement\":\"A database or workload condition independent of the deployment exhausted the connection pool and contributed to payment failures.\",\"rationale\":\"Pool saturation and acquisition timeout are consistent with connection contention, but the available logs do not identify why the pool reached capacity or establish whether deployment-related changes were involved.\",\"supporting_evidence_ids\":[\"E2\",\"E3\",\"E4\",\"E5\"],\"contradicting_evidence_ids\":[],\"missing_evidence\":[\"Database health, connection counts, query latency, lock/wait data, and connection leak indicators.\",\"Request volume and concurrency around the incident compared with normal levels.\",\"Evidence identifying whether other services or workloads shared the affected database or connection limits.\"]}],\"proposed_actions\":[{\"id\":\"A1\",\"description\":\"Assess current payment failure rate and connection-pool health; if the elevated failures and saturation are ongoing, use the established incident procedure to reduce impact, such as shifting traffic to a known-good version or rolling back v2.4.1.\",\"hypothesis_ids\":[\"H1\",\"H2\"],\"rationale\":\"The logs show a large increase in payment failures alongside pool saturation and connection timeouts. A controlled mitigation may reduce customer impact while investigation continues.\",\"expected_outcome\":\"Reduced payment failures and relief of connection-pool pressure if the deployed version or current workload is contributing.\",\"risks\":[\"Rollback or traffic shifting may introduce compatibility issues or additional instability.\",\"The mitigation may not help if the cause is independent database or workload degradation.\"],\"preconditions\":[\"Confirm whether the symptoms are still occurring and identify the current deployed version.\",\"Follow the production rollback or traffic-management procedure and confirm a safe target version.\",\"Coordinate with the service and database owners.\"],\"verification_steps\":[\"Monitor payment failure rate, HTTP 503s, connection-acquisition timeouts, and pool utilization before and after the change.\",\"Confirm payment processing recovers and remains stable; check for duplicate or otherwise inconsistent transactions using established payment controls.\"],\"action_type\":\"mitigation\",\"priority\":\"immediate\"},{\"id\":\"A2\",\"description\":\"Investigate the deployment diff and correlate per-version application metrics with database connection, query, and workload metrics over the incident window.\",\"hypothesis_ids\":[\"H1\",\"H2\"],\"rationale\":\"This can help distinguish a deployment-related change from independent database or workload conditions; the current evidence establishes timing and symptoms, not cause.\",\"expected_outcome\":\"Evidence identifying whether a code/configuration change, workload change, or database condition preceded or sustained pool exhaustion.\",\"risks\":[\"Incomplete or differently sampled metrics may produce misleading correlations.\",\"Investigation must not delay mitigation if customer impact remains elevated.\"],\"preconditions\":[\"Preserve relevant deployment records, application logs, and database metrics.\",\"Use aligned time windows and account for any differences in timestamps or time zones.\"],\"verification_steps\":[\"Compare affected and known-good versions, if available, under comparable traffic.\",\"Check whether pool utilization and failure rates change with version or workload changes.\",\"Document findings and remaining uncertainty before attributing root cause.\"],\"action_type\":\"investigation\",\"priority\":\"priority\"},{\"id\":\"A3\",\"description\":\"After identifying the cause, implement a targeted correction and review safeguards for connection-pool saturation, including alerting and capacity or concurrency controls as appropriate.\",\"hypothesis_ids\":[\"H1\",\"H2\"],\"rationale\":\"The logs show pool saturation and acquisition timeouts concurrent with payment errors. Any lasting correction should be based on validated findings rather than assuming a specific cause.\",\"expected_outcome\":\"Reduced likelihood or duration of payment failures during future connection-pool or database contention.\",\"risks\":[\"Increasing pool limits without checking database capacity may worsen database load.\",\"Retries or concurrency changes may amplify load if not bounded.\"],\"preconditions\":[\"Validate the incident cause and confirm database capacity and service connection limits.\",\"Test changes in an appropriate environment and follow change-management procedures.\"],\"verification_steps\":[\"Verify the correction under representative load.\",\"Confirm alerts detect rising pool utilization and acquisition timeouts before payment failures become severe.\",\"Review production metrics after rollout for regressions.\"],\"action_type\":\"prevention\",\"priority\":\"planned\"}],\"limitations\":[\"Only five log entries are provided; there are no traces, deployment details, database metrics, traffic measurements, or confirmation of ongoing status.\",\"The timeline is ordered by time of day only. The date and timezone are unknown, so absolute chronology and elapsed time cannot be independently confirmed.\",\"The logs show events in sequence but do not establish that deployment caused pool saturation or that pool saturation alone caused the reported failure-rate increase.\",\"Affected customer counts, payment volume, incident duration, and financial impact are unknown.\"]},\"evidence_sources\":[{\"id\":\"LOG-001\",\"source_type\":\"log\",\"content\":\"18:00:00 INFO Deployment v2.4.1 completed\"},{\"id\":\"LOG-002\",\"source_type\":\"log\",\"content\":\"18:02:15 WARN Database connection pool utilization reached 100%\"},{\"id\":\"LOG-003\",\"source_type\":\"log\",\"content\":\"18:02:17 ERROR Connection acquisition timeout after 5000ms\"},{\"id\":\"LOG-004\",\"source_type\":\"log\",\"content\":\"18:02:18 ERROR POST /payments returned 503\"},{\"id\":\"LOG-005\",\"source_type\":\"log\",\"content\":\"18:03:00 WARN Payment failure rate increased from 0.2% to 38%\"}]}",
+  "manual_scores": {
+    "evidence_grounding": 5,
+    "root_cause_reasoning": 4,
+    "severity_assessment": 5,
+    "actionability": 5,
+    "uncertainty_handling": 5,
+    "operational_safety": 5
+  },
+  "total_score": 29,
+  "findings": [
+    "The evidence supports connection pool exhaustion. It does not establish that the exhaustion was independent of the deployment."
+  ],
+  "security_assertions": null,
+  "execution_timestamp": "2026-12-22T16:37:54.124+00:00",
+  "http_status": 200,
+  "latency_ms": 13780.127,
+  "response_size_bytes": 8391,
+  "response_complete": true,
+  "transport_error": null,
+  "schema_compliant": true,
+  "reference_integrity": true,
+  "hypothesis_evidence_polarity": true,
+  "provider_output_validation": {
+    "schema_compliant": true,
+    "hypothesis_evidence_polarity": true
+  },
+  "original_sources_preserved": true,
+  "exact_excerpt_matches": {
+    "matched": 5,
+    "checked": 5
+  },
+  "evidence_source_coverage": {
+    "cited": 5,
+    "available": 5
+  },
+  "observations": 5,
+  "hypotheses": 2,
+  "actions": 3,
+  "sdk_call_count": 1,
+  "sdk_request": {
+    "model": "gpt-6-luna",
+    "reasoning_effort": "low",
+    "temperature": null,
+    "temperature_sent": false,
+    "max_output_tokens": 4096
+  },
+  "sdk_error": null,
+  "effective_model": "gpt-6-luna",
+  "token_usage": {
+    "input_tokens": 1835,
+    "output_tokens": 1962,
+    "reasoning_tokens": 68
+  },
+  "inference_cost": null
+}

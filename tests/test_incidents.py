@@ -71,6 +71,15 @@ LLM_INVESTIGATION = {
     ],
     "limitations": ["Only request logs were supplied."],
 }
+LLM_INVESTIGATION_WITH_POLARITY_CONFLICT = {
+    **LLM_INVESTIGATION,
+    "hypotheses": [
+        {
+            **LLM_INVESTIGATION["hypotheses"][0],
+            "contradicting_evidence_ids": ["EVID-001"],
+        }
+    ],
+}
 EXPECTED_SOURCES = [
     {"id": "LOG-001", "source_type": "log", "content": "Database connection timeout"},
 ]
@@ -338,6 +347,7 @@ def test_analyze_with_llm_provider(
                 ],
             }
         ),
+        json.dumps(LLM_INVESTIGATION_WITH_POLARITY_CONFLICT),
     ],
     ids=[
         "malformed-json",
@@ -346,6 +356,7 @@ def test_analyze_with_llm_provider(
         "unexpected-field",
         "unknown-source",
         "invalid-excerpt",
+        "evidence-polarity-conflict",
     ],
 )
 def test_analyze_incident_rejects_invalid_llm_response(
@@ -376,6 +387,8 @@ def test_analyze_incident_rejects_invalid_llm_response(
     assert "LOG-PRIVATE" not in response.text
     assert "PRIVATE-EXCERPT" not in response.text
     assert "LOG-001" not in response.text
+    assert "HYP-001" not in response.text
+    assert "EVID-001" not in response.text
     llm_provider_mock.generate.assert_awaited_once()
 
 
@@ -586,6 +599,31 @@ async def test_incident_service_rejects_duplicate_ids(llm_provider_mock, collect
     cause = exc_info.value.__cause__
     assert type(cause) is ValueError
     assert str(cause) == "Duplicate entity IDs detected"
+
+
+@pytest.mark.asyncio
+async def test_incident_service_rejects_conflicting_hypothesis_evidence(
+    llm_provider_mock: AsyncMock,
+):
+    llm_provider_mock.generate.return_value = LLMResponse(
+        text=json.dumps(LLM_INVESTIGATION_WITH_POLARITY_CONFLICT),
+        provider="openai",
+        model="open-ai-test-model",
+    )
+    incident = IncidentRequest(
+        service=SERVICE_NAME, environment=ENV_NAME, logs=LOGS_MOCK
+    )
+    original_incident = incident.model_dump()
+
+    with pytest.raises(LLMInvalidResponseError) as exc_info:
+        await IncidentService(llm_provider_mock).analyze(incident)
+
+    cause = exc_info.value.__cause__
+    assert type(cause) is ValueError
+    assert "HYP-001" in str(cause)
+    assert "EVID-001" in str(cause)
+    assert incident.model_dump() == original_incident
+    llm_provider_mock.generate.assert_awaited_once()
 
 
 @pytest.mark.asyncio

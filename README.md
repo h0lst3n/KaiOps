@@ -18,7 +18,9 @@ The route validates incoming data and delegates to `IncidentService`. The servic
 
 The service also extracts leading `HH:MM:SS` timestamps and builds structured timeline entries keyed by source ID. It sorts timed entries by time of day, preserves input order for ties, and puts untimed entries last. The LLM prompt includes the timeline as a separate JSON array. The original source records stay in input order. Time-of-day values carry no date or time zone information, so the timeline cannot establish absolute chronology across midnight or time zones.
 
-The service parses the model output and checks that entity IDs are unique within each collection. Each evidence observation has a non-empty `source_references` array of objects with a `source_id` and an `excerpt`. The validator checks that each source exists and contains the excerpt verbatim. It also checks hypothesis and action references. Invalid output or references produce HTTP 502 with the public code `LLM_INVALID_RESPONSE`. Excerpt validation establishes that the quoted text occurs in the cited source. Engineers still need to assess whether the excerpt supports the observation or conclusion.
+The service parses the model output and checks that entity IDs are unique within each collection. Each evidence observation has a non-empty `source_references` array of objects with a `source_id` and an `excerpt`. The validator checks that each source exists and contains the excerpt verbatim. It also checks hypothesis and action references and rejects evidence IDs listed as both supporting and contradicting the same hypothesis. Different hypotheses can assign different roles to the same evidence. Invalid investigation output produces HTTP 502 with the public code `LLM_INVALID_RESPONSE`.
+
+The system prompt asks for testable hypotheses, evidence classified against each hypothesis, and a distinction between incident onset and contributing factors. Engineers still need to assess whether the cited evidence supports the model's conclusions.
 
 ```text
 src/engineering_ops_agent/
@@ -160,6 +162,8 @@ uv run --locked pytest
 
 The tests mock external SDK interactions and require no OpenAI credentials. GitHub Actions runs the suite on Python 3.12.
 
+In the [E05 benchmark](evaluations/README.md#baseline-e05), all five responses passed polarity validation. Applying the same check retrospectively to the E04 GPT-6 Luna `low` responses gave four passes. The E05 qualitative score was 138/150, compared with 141/150 for E04 `low`. The comparison used one execution per case and a non-blinded, AI-assisted review.
+
 ## Current limitations and security
 
 - Use this release for local evaluation with synthetic or redacted data. The analysis route has no application-level authentication or rate limiting.
@@ -170,6 +174,7 @@ The tests mock external SDK interactions and require no OpenAI credentials. GitH
 
 ## Roadmap
 
+- Evaluate in E06 whether requiring at least one supporting evidence ID encourages weak evidence associations for plausible hypotheses that lack direct support. This remains an open question.
 - Add evaluation fixtures and telemetry for analysis quality, latency, and token use.
 - Add more provider adapters and evaluate retry, fallback, and routing policies.
 - Retrieve relevant runbooks and past incidents, and explore GitHub integration and MCP tools.

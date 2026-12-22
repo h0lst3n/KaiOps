@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added deterministic hypothesis evidence polarity validation. An evidence ID that appears in both roles for the same hypothesis causes HTTP 502 with `LLM_INVALID_RESPONSE`. Updated the system prompt to encourage testable hypotheses, careful evidence classification, and separation of incident onset from contributing factors.
+- Recorded the E05 benchmark at 138/150 versus 141/150 for the E04 GPT-6 Luna `low` run. Polarity checks passed in all five E05 responses and in four E04 responses when checked retrospectively. See the [E05 evaluation](evaluations/README.md#baseline-e05) for review limitations and the E06 follow-up.
 - Changed the default OpenAI model to `gpt-6-luna` with reasoning effort `low`. The adapter omits temperature for active reasoning, forwards it for the literal effort `"none"`, and omits the reasoning parameter when the effort is Python `None`.
 - Recorded two GPT-6 Luna migration runs, each scored at 141/150 in a single non-blinded, AI-assisted review. The `low` configuration was selected based on lower observed HTTP latency, fewer output tokens, and complete source citation coverage. See the [evaluation notes](evaluations/README.md#gpt-6-luna-migration) for limitations and follow-up work.
 - Added deterministic extraction of leading `HH:MM:SS` timestamps and a structured timeline in the LLM prompt. Sorting preserves the order of tied timestamps, keeps untimed entries last, and leaves the original evidence sources in input order. Time-of-day ordering is limited to the information in the submitted logs.

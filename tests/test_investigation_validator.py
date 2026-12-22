@@ -1,3 +1,5 @@
+import re
+
 import pytest
 
 from engineering_ops_agent.schemas import (
@@ -8,6 +10,7 @@ from engineering_ops_agent.schemas import (
 )
 from engineering_ops_agent.services.investigation_validator import (
     validate_evidence_references,
+    validate_hypothesis_evidence,
     validate_investigation,
     validate_references,
 )
@@ -231,6 +234,57 @@ def test_validate_evidence_references_does_not_mutate_inputs(sources_dict):
     assert sources_dict == original_sources
 
 
+@pytest.mark.parametrize(
+    "contradicting_ids",
+    [["EVID-003", "EVID-002"], []],
+    ids=["disjoint", "no-contradicting-evidence"],
+)
+def test_validate_hypothesis_evidence_accepts_disjoint_ids(
+    investigation, contradicting_ids
+):
+    hypothesis = investigation.hypotheses[0]
+    hypothesis.contradicting_evidence_ids = contradicting_ids.copy()
+    original_hypothesis = hypothesis.model_dump()
+
+    validate_hypothesis_evidence(hypothesis)
+
+    assert hypothesis.model_dump() == original_hypothesis
+
+
+@pytest.mark.parametrize(
+    ("supporting_ids", "contradicting_ids", "expected_conflicts"),
+    [
+        (["EVID-002", "EVID-001"], ["EVID-003", "EVID-002"], ["EVID-002"]),
+        (
+            ["EVID-003", "EVID-002", "EVID-001"],
+            ["EVID-004", "EVID-003", "EVID-001"],
+            ["EVID-001", "EVID-003"],
+        ),
+        (
+            ["EVID-003", "EVID-002", "EVID-001"],
+            ["EVID-002", "EVID-003", "EVID-001"],
+            ["EVID-001", "EVID-002", "EVID-003"],
+        ),
+    ],
+    ids=["single-overlap", "multiple-overlaps", "complete-overlap"],
+)
+def test_validate_hypothesis_evidence_reports_sorted_conflicting_ids(
+    investigation, supporting_ids, contradicting_ids, expected_conflicts
+):
+    hypothesis = investigation.hypotheses[0]
+    hypothesis.supporting_evidence_ids = supporting_ids.copy()
+    hypothesis.contradicting_evidence_ids = contradicting_ids.copy()
+    original_hypothesis = hypothesis.model_dump()
+
+    with pytest.raises(ValueError) as error:
+        validate_hypothesis_evidence(hypothesis)
+
+    message = str(error.value)
+    assert hypothesis.id in message
+    assert re.findall(r"EVID-\d+", message) == expected_conflicts
+    assert hypothesis.model_dump() == original_hypothesis
+
+
 def test_validate_investigation_accepts_valid_relationships_without_mutation(
     investigation, evidence_sources
 ):
@@ -241,6 +295,75 @@ def test_validate_investigation_accepts_valid_relationships_without_mutation(
 
     assert investigation.model_dump() == original_investigation
     assert [source.model_dump() for source in evidence_sources] == original_sources
+
+
+def test_validate_investigation_allows_opposite_polarity_across_hypotheses(
+    investigation, evidence_sources
+):
+    investigation.hypotheses.append(
+        investigation.hypotheses[0].model_copy(
+            update={
+                "id": "HYP-002",
+                "statement": "The connection pool remained available.",
+                "supporting_evidence_ids": ["EVID-002"],
+                "contradicting_evidence_ids": ["EVID-001"],
+            }
+        )
+    )
+    original_investigation = investigation.model_dump()
+    original_sources = [source.model_dump() for source in evidence_sources]
+
+    validate_investigation(investigation, evidence_sources)
+
+    assert investigation.model_dump() == original_investigation
+    assert [source.model_dump() for source in evidence_sources] == original_sources
+
+
+@pytest.mark.parametrize("hypothesis_index", [0, 1], ids=["first", "second"])
+def test_validate_investigation_rejects_conflicting_evidence_without_mutation(
+    investigation, evidence_sources, hypothesis_index
+):
+    investigation.hypotheses.append(
+        investigation.hypotheses[0].model_copy(update={"id": "HYP-002"}, deep=True)
+    )
+    hypothesis = investigation.hypotheses[hypothesis_index]
+    hypothesis.contradicting_evidence_ids.append("EVID-001")
+    original_investigation = investigation.model_dump()
+    original_sources = [source.model_dump() for source in evidence_sources]
+
+    with pytest.raises(ValueError) as error:
+        validate_investigation(investigation, evidence_sources)
+
+    assert hypothesis.id in str(error.value)
+    assert "EVID-001" in str(error.value)
+    assert investigation.model_dump() == original_investigation
+    assert [source.model_dump() for source in evidence_sources] == original_sources
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["supporting_evidence_ids", "contradicting_evidence_ids"],
+    ids=["unknown-support", "unknown-contradiction"],
+)
+def test_validate_investigation_checks_hypothesis_references_before_polarity(
+    investigation, evidence_sources, field
+):
+    hypothesis = investigation.hypotheses[0]
+    hypothesis.contradicting_evidence_ids.append("EVID-001")
+    getattr(hypothesis, field).append("EVID-999")
+
+    with pytest.raises(ValueError, match=r"^Invalid reference ID: EVID-999$"):
+        validate_investigation(investigation, evidence_sources)
+
+
+def test_validate_investigation_checks_source_references_before_polarity(
+    investigation, evidence_sources
+):
+    investigation.hypotheses[0].contradicting_evidence_ids.append("EVID-001")
+    investigation.evidence[0].source_references[0].source_id = "LOG-999"
+
+    with pytest.raises(ValueError, match=r"^Unknown source ID: LOG-999$"):
+        validate_investigation(investigation, evidence_sources)
 
 
 def test_validate_investigation_accepts_empty_collections(investigation):
