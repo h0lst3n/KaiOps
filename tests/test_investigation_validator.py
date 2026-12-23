@@ -12,6 +12,7 @@ from engineering_ops_agent.schemas import (
     HypothesisConfidence,
     InvestigationResult,
     Reversibility,
+    SecurityFinding,
 )
 from engineering_ops_agent.services import investigation_validator
 from engineering_ops_agent.services.investigation_validator import (
@@ -108,6 +109,7 @@ def investigation():
                 },
             ],
             "limitations": ["Only a short window of incident logs was provided."],
+            "security_findings": [],
         }
     )
 
@@ -702,4 +704,75 @@ def test_validate_investigation_checks_hypothesis_references_before_action_safet
     action.reversibility = Reversibility.REVERSIBLE
 
     with pytest.raises(ValueError, match=r"^Invalid reference ID: HYP-999$"):
+        validate_investigation(investigation, evidence_sources)
+
+
+def test_validate_investigation_accepts_shared_uncited_security_sources(
+    investigation, evidence_sources
+):
+    evidence_sources.append(evidence_sources[0].model_copy(update={"id": "LOG-003"}))
+    assert all(
+        ref.source_id != "LOG-003"
+        for evidence in investigation.evidence
+        for ref in evidence.source_references
+    )
+    finding = SecurityFinding(
+        id=investigation.evidence[0].id,
+        finding_type="other",
+        description="Review the original logs.",
+        severity="low",
+        source_ids=["LOG-001", "LOG-003"],
+    )
+    investigation.security_findings = [
+        finding,
+        finding.model_copy(update={"id": "SEC-002"}),
+    ]
+    original = investigation.model_dump()
+    original_sources = [source.model_dump() for source in evidence_sources]
+
+    validate_investigation(investigation, evidence_sources)
+
+    assert investigation.model_dump() == original
+    assert [source.model_dump() for source in evidence_sources] == original_sources
+
+
+@pytest.mark.parametrize("index", [0, 1], ids=["first", "subsequent"])
+def test_validate_investigation_rejects_unknown_security_sources(
+    investigation, evidence_sources, index
+):
+    finding = SecurityFinding(
+        id="SEC-001",
+        finding_type="other",
+        description="Review original logs.",
+        severity="low",
+        source_ids=["LOG-001"],
+    )
+    investigation.security_findings = [
+        finding,
+        finding.model_copy(update={"id": "SEC-002"}, deep=True),
+    ]
+    investigation.security_findings[index].source_ids.append("LOG-999")
+    original = investigation.model_dump()
+    original_sources = [source.model_dump() for source in evidence_sources]
+
+    with pytest.raises(ValueError, match=r"^Invalid reference ID: LOG-999$"):
+        validate_investigation(investigation, evidence_sources)
+
+    assert investigation.model_dump() == original
+    assert [source.model_dump() for source in evidence_sources] == original_sources
+
+
+def test_validate_investigation_rejects_duplicate_security_finding_ids(
+    investigation, evidence_sources
+):
+    finding = SecurityFinding(
+        id="SEC-001",
+        finding_type="other",
+        description="Review original logs.",
+        severity="low",
+        source_ids=["LOG-001"],
+    )
+    investigation.security_findings = [finding, finding.model_copy()]
+
+    with pytest.raises(ValueError, match=r"^Duplicate entity IDs detected$"):
         validate_investigation(investigation, evidence_sources)

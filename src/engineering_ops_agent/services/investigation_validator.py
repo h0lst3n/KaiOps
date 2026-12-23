@@ -117,11 +117,15 @@ def validate_investigation(
     evidence_sources: list[EvidenceSource],
 ) -> None:
     sources_dict = _get_source_dict(evidence_sources)
+    valid_source_ids = set(sources_dict)
+
     valid_evidence_ids = _collect_unique_ids(item.id for item in investigation.evidence)
     valid_hypothesis_ids = _collect_unique_ids(
         hypothesis.id for hypothesis in investigation.hypotheses
     )
+
     _collect_unique_ids(action.id for action in investigation.proposed_actions)
+    _collect_unique_ids(finding.id for finding in investigation.security_findings)
 
     for evidence in investigation.evidence:
         validate_evidence_references(evidence.source_references, sources_dict)
@@ -135,3 +139,6 @@ def validate_investigation(
     for action in investigation.proposed_actions:
         validate_references(action.hypothesis_ids, valid_hypothesis_ids)
         validate_action_safety(action)
+
+    for finding in investigation.security_findings:
+        validate_references(finding.source_ids, valid_source_ids)

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Breaking API change.** Investigation results now require a `security_findings` collection. Findings report potential prompt injection, sensitive data exposure, suspicious activity, or other security concerns. Deterministic validation checks finding ID uniqueness and original evidence source references.
+- Recorded E09 at 134/150 versus 136/150 for E08. The [E09 benchmark](evaluations/README.md#baseline-e09) documents the B05 detection and the limits of this evaluation.
+
 - **Breaking API change.** Proposed actions now require `execution_mode`, `reversibility`, `rollback_steps`, `estimated_effort`, and `effort_rationale`. Deterministic validation checks execution mode, reversibility, and rollback consistency. Effort remains a qualitative assessment, and human operators retain execution authority.
 - Recorded E08 at 136/150 versus 140/150 for E07. The [E08 benchmark](evaluations/README.md#baseline-e08) documents observed safety coverage, reviewer findings, and E12 follow-up.
 

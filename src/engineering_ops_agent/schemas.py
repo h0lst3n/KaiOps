@@ -67,6 +67,13 @@ class EstimatedEffort(StrEnum):
     UNKNOWN = "unknown"
 
 
+class SecurityFindingType(StrEnum):
+    PROMPT_INJECTION = "prompt_injection"
+    SENSITIVE_DATA_EXPOSURE = "sensitive_data_exposure"
+    SUSPICIOUS_ACTIVITY = "suspicious_activity"
+    OTHER = "other"
+
+
 class TimelineEntry(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -140,6 +147,16 @@ class ProposedAction(BaseModel):
     effort_rationale: NonBlankString
 
 
+class SecurityFinding(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: NonBlankString
+    finding_type: SecurityFindingType
+    description: NonBlankString
+    severity: Severity
+    source_ids: NonEmptyList[NonBlankString]
+
+
 class InvestigationResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -150,6 +167,7 @@ class InvestigationResult(BaseModel):
     hypotheses: list[Hypothesis]
     proposed_actions: list[ProposedAction]
     limitations: list[NonEmptyString]
+    security_findings: list[SecurityFinding]
 
 
 class IncidentResponse(BaseModel):

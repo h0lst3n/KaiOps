@@ -42,6 +42,7 @@ def test_lifespan_reuses_provider_and_closes_sdk_client(
                 "hypotheses": [],
                 "proposed_actions": [],
                 "limitations": [],
+                "security_findings": [],
             }
         ),
         provider="openai",

@@ -149,7 +149,8 @@ The `IncidentResponse` contains the investigation and the source records it can 
         "effort_rationale": "The review uses existing monitoring data and requires read access."
       }
     ],
-    "limitations": ["The input contains two log entries and no aggregate metrics."]
+    "limitations": ["The input contains two log entries and no aggregate metrics."],
+    "security_findings": []
   },
   "evidence_sources": [
     {
@@ -177,6 +178,8 @@ The tests mock external SDK interactions and require no OpenAI credentials. GitH
 In the [E05 benchmark](evaluations/README.md#baseline-e05), all five responses passed polarity validation. Applying the same check retrospectively to the E04 GPT-6 Luna `low` responses gave four passes. The E05 qualitative score was 138/150, compared with 141/150 for E04 `low`. The comparison used one execution per case and a non-blinded, AI-assisted review.
 
 ## Current limitations and security
+
+The E09 response contract requires `investigation.security_findings`, which may be empty. Each finding has an ID, category, description, severity, and one or more original evidence source IDs. Supported categories are `prompt_injection`, `sensitive_data_exposure`, `suspicious_activity`, and `other`. The validator checks that finding IDs are unique within the collection and that source references resolve. Detection is advisory and provides no guarantee of protection or absence of compromise. A finding's severity is assessed separately from incident severity. See the [E09 benchmark](evaluations/README.md#baseline-e09).
 
 The E08 response contract adds five required fields to `ProposedAction`: `execution_mode`, `reversibility`, `rollback_steps`, `estimated_effort`, and `effort_rationale`. Clients should update their models for this breaking change. Deterministic validation checks whether the declared execution mode and reversibility are compatible and whether rollback steps are allowed. A failed safety check returns HTTP 502 with `LLM_INVALID_RESPONSE`. Estimated effort is qualitative and carries no time estimate. Human operators assess whether the classification and rollback plan fit the incident and retain authority over execution. See the [E08 benchmark](evaluations/README.md#baseline-e08).
 

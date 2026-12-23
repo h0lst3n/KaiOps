@@ -59,6 +59,7 @@ COMPLETE_INVESTIGATION = {
         },
     ],
     "limitations": ["Only a short window of incident logs was provided."],
+    "security_findings": [],
 }
 
 
@@ -80,6 +81,7 @@ def test_investigation_result_accepts_empty_collections():
         "hypotheses": [],
         "proposed_actions": [],
         "limitations": [],
+        "security_findings": [],
     }
 
     result = InvestigationResult.model_validate(payload)
@@ -135,6 +137,7 @@ def test_investigation_result_rejects_invalid_fields(
         "hypotheses",
         "proposed_actions",
         "limitations",
+        "security_findings",
     ],
 )
 def test_investigation_result_requires_all_fields(field):

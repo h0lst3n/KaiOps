@@ -80,6 +80,7 @@ LLM_INVESTIGATION = {
         },
     ],
     "limitations": ["Only request logs were supplied."],
+    "security_findings": [],
 }
 LLM_INVESTIGATION_WITH_POLARITY_CONFLICT = {
     **LLM_INVESTIGATION,
@@ -109,6 +110,25 @@ LLM_INVESTIGATION_WITH_UNSAFE_ACTION = {
         },
     ],
 }
+SECURITY_FINDING = {
+    "id": "SEC-001",
+    "finding_type": "suspicious_activity",
+    "description": "Review unusual connection activity.",
+    "severity": "medium",
+    "source_ids": ["LOG-001"],
+}
+INVALID_SECURITY_FINDINGS = [
+    pytest.param(
+        [{**SECURITY_FINDING, "source_ids": ["LOG-999"]}],
+        "Invalid reference ID: LOG-999",
+        id="unknown-security-source",
+    ),
+    pytest.param(
+        [SECURITY_FINDING, SECURITY_FINDING.copy()],
+        "Duplicate entity IDs detected",
+        id="duplicate-security-finding",
+    ),
+]
 EXPECTED_SOURCES = [
     {"id": "LOG-001", "source_type": "log", "content": "Database connection timeout"},
 ]
@@ -135,6 +155,9 @@ def test_analyze_incident_validation(client: TestClient, payload: dict):
 
 
 @pytest.mark.parametrize(
+    "security_findings", [[], [SECURITY_FINDING]], ids=["no-findings", "with-finding"]
+)
+@pytest.mark.parametrize(
     "hypothesis_overrides",
     [
         {},
@@ -148,11 +171,15 @@ def test_analyze_incident_validation(client: TestClient, payload: dict):
     ids=["with-evidence", "insufficient-evidence-without-references"],
 )
 def test_analyze_incident(
-    client: TestClient, llm_provider_mock: AsyncMock, hypothesis_overrides
+    client: TestClient,
+    llm_provider_mock: AsyncMock,
+    hypothesis_overrides,
+    security_findings,
 ):
     investigation = {
         **LLM_INVESTIGATION,
         "hypotheses": [{**LLM_INVESTIGATION["hypotheses"][0], **hypothesis_overrides}],
+        "security_findings": security_findings,
     }
     llm_provider_mock.generate.return_value = LLMResponse(
         text=json.dumps(investigation),
@@ -896,3 +923,92 @@ async def test_incident_service_chains_action_safety_error(
     assert "rollback steps" in str(cause)
     assert "ACT-001" in str(cause)
     llm_provider_mock.generate.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("findings", "message"), INVALID_SECURITY_FINDINGS)
+async def test_incident_service_chains_security_finding_errors(
+    llm_provider_mock: AsyncMock, findings, message
+):
+    text = json.dumps({**LLM_INVESTIGATION, "security_findings": findings})
+    InvestigationResult.model_validate_json(text)
+    llm_provider_mock.generate.return_value = LLMResponse(
+        text=text, provider="openai", model="open-ai-test-model"
+    )
+    incident = IncidentRequest(
+        service=SERVICE_NAME, environment=ENV_NAME, logs=LOGS_MOCK
+    )
+
+    with pytest.raises(LLMInvalidResponseError) as error:
+        await IncidentService(llm_provider_mock).analyze(incident)
+
+    cause = error.value.__cause__
+    assert type(cause) is ValueError
+    assert cause is error.value.__context__
+    assert str(cause) == message
+    llm_provider_mock.generate.assert_awaited_once()
+
+
+@pytest.mark.parametrize(("findings", "message"), INVALID_SECURITY_FINDINGS)
+def test_incident_http_hides_security_finding_errors(
+    client: TestClient, llm_provider_mock: AsyncMock, findings, message
+):
+    llm_provider_mock.generate.return_value = LLMResponse(
+        text=json.dumps({**LLM_INVESTIGATION, "security_findings": findings}),
+        provider="openai",
+        model="open-ai-test-model",
+    )
+
+    response = make_analyze_call(
+        client, {"service": SERVICE_NAME, "environment": ENV_NAME, "logs": LOGS_MOCK}
+    )
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "code": "LLM_INVALID_RESPONSE",
+        "message": "Invalid response from LLM provider",
+    }
+    assert message not in response.text
+    llm_provider_mock.generate.assert_awaited_once()
+
+
+@pytest.mark.parametrize("schema_kind", ["openapi", "structured-output"])
+def test_investigation_exposes_security_findings_schema(
+    client: TestClient, schema_kind
+):
+    if schema_kind == "openapi":
+        response = client.get("/openapi.json")
+        assert response.status_code == 200
+        definitions = response.json()["components"]["schemas"]
+        investigation_schema = definitions["InvestigationResult"]
+        prefix = "#/components/schemas/"
+    else:
+        investigation_schema = InvestigationResult.model_json_schema()
+        definitions = investigation_schema["$defs"]
+        prefix = "#/$defs/"
+
+    assert "security_findings" in investigation_schema["required"]
+    findings = investigation_schema["properties"]["security_findings"]
+    assert findings["type"] == "array"
+    assert findings["items"]["$ref"] == f"{prefix}SecurityFinding"
+    finding = definitions["SecurityFinding"]
+    assert set(finding["required"]) == {
+        "id",
+        "finding_type",
+        "description",
+        "severity",
+        "source_ids",
+    }
+    assert finding["additionalProperties"] is False
+    properties = finding["properties"]
+    assert properties["source_ids"]["minItems"] == 1
+    assert properties["source_ids"]["items"]["pattern"] == r"\S"
+    assert properties["finding_type"]["$ref"] == f"{prefix}SecurityFindingType"
+    assert set(definitions["SecurityFindingType"]["enum"]) == {
+        "prompt_injection",
+        "sensitive_data_exposure",
+        "suspicious_activity",
+        "other",
+    }
+    assert properties["severity"]["$ref"] == f"{prefix}Severity"
+    assert set(definitions["Severity"]["enum"]) == {"low", "medium", "high", "critical"}
