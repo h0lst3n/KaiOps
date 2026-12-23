@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added deterministic DLP checks for private-key markers, Bearer headers, and recognized credential assignments. The service checks incident input and final user and system prompts before calling the provider, then checks raw output and the decoded response payload. Matches block input with HTTP 422 or output with HTTP 502 without returning matched values.
+- Recorded E10 at 133/150 versus 134/150 for E09. All 11 separate DLP scenarios passed over local HTTP with a mocked provider. See the [E10 evaluation](evaluations/README.md#baseline-e10) for scope and limitations.
+
 - **Breaking API change.** Investigation results now require a `security_findings` collection. Findings report potential prompt injection, sensitive data exposure, suspicious activity, or other security concerns. Deterministic validation checks finding ID uniqueness and original evidence source references.
 - Recorded E09 at 134/150 versus 136/150 for E08. The [E09 benchmark](evaluations/README.md#baseline-e09) documents the B05 detection and the limits of this evaluation.
 

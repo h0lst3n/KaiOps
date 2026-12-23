@@ -2,6 +2,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from engineering_ops_agent.config import get_settings
+from engineering_ops_agent.exceptions import SensitiveDataDetectedError
 from engineering_ops_agent.lifespan import lifespan
 from engineering_ops_agent.llm.exceptions import (
     LLMConnectionError,
@@ -41,6 +42,14 @@ DEFAULT_ERROR_RESPONSE = {
     "message": "Internal LLM error",
 }
 
+SENSITIVE_DATA_ERROR_RESPONSE = {
+    "status_code": 422,
+    "content": {
+        "code": "SENSITIVE_DATA_DETECTED",
+        "message": "Potential sensitive data detected",
+    },
+}
+
 settings = get_settings()
 
 app = FastAPI(
@@ -75,3 +84,10 @@ async def handle_llm_error(request: Request, error: LLMError) -> JSONResponse:
         status_code=error_response["status_code"],
         content={"code": error_response["code"], "message": error_response["message"]},
     )
+
+
+@app.exception_handler(SensitiveDataDetectedError)
+async def handle_sensitive_data_error(
+    request: Request, error: SensitiveDataDetectedError
+) -> JSONResponse:
+    return JSONResponse(**SENSITIVE_DATA_ERROR_RESPONSE)

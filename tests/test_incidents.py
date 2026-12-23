@@ -1,13 +1,14 @@
 import json
 from pathlib import Path
 from typing import Any
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
 from pydantic import ValidationError
 
+from engineering_ops_agent.exceptions import SensitiveDataDetectedError
 from engineering_ops_agent.llm.exceptions import (
     LLMConnectionError,
     LLMEmptyResponseError,
@@ -26,6 +27,7 @@ from engineering_ops_agent.schemas import (
     InvestigationResult,
 )
 from engineering_ops_agent.services import incident_service
+from engineering_ops_agent.services.dlp_service import contains_sensitive_data
 from engineering_ops_agent.services.incident_service import IncidentService
 
 SERVICE_NAME = "payment-service"
@@ -1012,3 +1014,273 @@ def test_investigation_exposes_security_findings_schema(
     }
     assert properties["severity"]["$ref"] == f"{prefix}Severity"
     assert set(definitions["Severity"]["enum"]) == {"low", "medium", "high", "critical"}
+
+
+SYNTHETIC_SECRET_VALUE = "synthetic-only"
+SYNTHETIC_SECRET_LOG = f"password={SYNTHETIC_SECRET_VALUE}"
+DLP_PUBLIC_MESSAGE = "Potential sensitive data detected"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"service": SYNTHETIC_SECRET_LOG},
+        {"description": SYNTHETIC_SECRET_LOG},
+        {"logs": [SYNTHETIC_SECRET_LOG, "clean second", "clean third"]},
+        {"logs": ["clean first", SYNTHETIC_SECRET_LOG, "clean third"]},
+        {"logs": ["clean first", "clean second", SYNTHETIC_SECRET_LOG]},
+    ],
+    ids=["service", "description", "first-log", "middle-log", "last-log"],
+)
+async def test_incident_service_blocks_sensitive_input(llm_provider_mock, overrides):
+    incident = IncidentRequest.model_validate(
+        {
+            "service": SERVICE_NAME,
+            "environment": ENV_NAME,
+            "logs": LOGS_MOCK,
+            **overrides,
+        }
+    )
+
+    with pytest.raises(SensitiveDataDetectedError) as error:
+        await IncidentService(llm_provider_mock).analyze(incident)
+
+    assert str(error.value) == DLP_PUBLIC_MESSAGE
+    llm_provider_mock.generate.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "overrides",
+    [{}, {"description": None}, {"description": ""}],
+    ids=["omitted", "null", "empty"],
+)
+async def test_incident_service_validates_complete_serialized_response(
+    llm_provider_mock, monkeypatch, overrides
+):
+    logs = [LOGS_MOCK[0], "  Metrics: débit normal.\n\tRetry recorded.  "]
+    incident = IncidentRequest.model_validate(
+        {"service": SERVICE_NAME, "environment": ENV_NAME, "logs": logs, **overrides}
+    )
+    llm_provider_mock.generate.return_value = LLMResponse(
+        text=json.dumps(LLM_INVESTIGATION), provider="openai", model="test-model"
+    )
+    payload_guard = Mock(wraps=incident_service.validate_sensitive_payload)
+    monkeypatch.setattr(incident_service, "validate_sensitive_payload", payload_guard)
+
+    response = await IncidentService(llm_provider_mock).analyze(incident)
+
+    expected = {
+        "service": SERVICE_NAME,
+        "environment": ENV_NAME.value,
+        "investigation": LLM_INVESTIGATION,
+        "evidence_sources": [
+            *EXPECTED_SOURCES,
+            {"id": "LOG-002", "source_type": "log", "content": logs[1]},
+        ],
+    }
+    assert response.model_dump(mode="json") == expected
+    payload_guard.assert_called_once_with(expected)
+    llm_provider_mock.generate.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "prompt_builder", ["build_incident_prompt", "load_system_prompt"]
+)
+async def test_incident_service_blocks_sensitive_constructed_prompts(
+    llm_provider_mock, monkeypatch, prompt_builder
+):
+    monkeypatch.setattr(
+        incident_service, prompt_builder, Mock(return_value=SYNTHETIC_SECRET_LOG)
+    )
+    incident = IncidentRequest(
+        service=SERVICE_NAME, environment=ENV_NAME, logs=LOGS_MOCK
+    )
+
+    with pytest.raises(SensitiveDataDetectedError) as error:
+        await IncidentService(llm_provider_mock).analyze(incident)
+
+    assert str(error.value) == DLP_PUBLIC_MESSAGE
+    llm_provider_mock.generate.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_incident_service_does_not_match_across_prompt_fields(
+    llm_provider_mock, monkeypatch
+):
+    system_prompt = "password:"
+    user_prompt = SYNTHETIC_SECRET_VALUE
+    assert contains_sensitive_data(f"{system_prompt}\n{user_prompt}")
+    monkeypatch.setattr(incident_service, "load_system_prompt", lambda: system_prompt)
+    monkeypatch.setattr(
+        incident_service, "build_incident_prompt", lambda *args: user_prompt
+    )
+    llm_provider_mock.generate.return_value = LLMResponse(
+        text=json.dumps(LLM_INVESTIGATION), provider="openai", model="test-model"
+    )
+    incident = IncidentRequest(
+        service=SERVICE_NAME, environment=ENV_NAME, logs=LOGS_MOCK
+    )
+
+    await IncidentService(llm_provider_mock).analyze(incident)
+
+    llm_provider_mock.generate.assert_awaited_once()
+    (request,) = llm_provider_mock.generate.await_args.args
+    assert request.prompt == user_prompt
+    assert request.system_prompt == system_prompt
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("field", ["summary", "hypothesis", "security-finding"])
+async def test_incident_service_blocks_raw_and_decoded_sensitive_output(
+    llm_provider_mock, field
+):
+    investigation = {**LLM_INVESTIGATION}
+    if field == "summary":
+        investigation["summary"] = SYNTHETIC_SECRET_LOG
+    elif field == "hypothesis":
+        investigation["hypotheses"] = [
+            {
+                **LLM_INVESTIGATION["hypotheses"][0],
+                "confidence_rationale": SYNTHETIC_SECRET_LOG,
+            }
+        ]
+    else:
+        investigation["security_findings"] = [
+            {**SECURITY_FINDING, "description": SYNTHETIC_SECRET_LOG}
+        ]
+    raw = json.dumps(investigation)
+    if field != "summary":
+        raw = raw.replace("password=", r"passw\u006frd=")
+        assert not contains_sensitive_data(raw)
+    else:
+        assert contains_sensitive_data(raw)
+    assert json.loads(raw) == investigation
+    InvestigationResult.model_validate_json(raw)
+    llm_provider_mock.generate.return_value = LLMResponse(
+        text=raw, provider="openai", model="test-model"
+    )
+    incident = IncidentRequest(
+        service=SERVICE_NAME, environment=ENV_NAME, logs=LOGS_MOCK
+    )
+
+    with pytest.raises(LLMInvalidResponseError) as error:
+        await IncidentService(llm_provider_mock).analyze(incident)
+
+    cause = error.value.__cause__
+    assert isinstance(cause, SensitiveDataDetectedError)
+    assert cause is error.value.__context__
+    assert str(cause) == DLP_PUBLIC_MESSAGE
+    assert SYNTHETIC_SECRET_VALUE not in str(error.value)
+    llm_provider_mock.generate.assert_awaited_once()
+
+
+def test_incident_http_hides_sensitive_input(client, llm_provider_mock):
+    response = make_analyze_call(
+        client,
+        {
+            "service": SERVICE_NAME,
+            "environment": ENV_NAME,
+            "logs": [SYNTHETIC_SECRET_LOG],
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json() == {
+        "code": "SENSITIVE_DATA_DETECTED",
+        "message": DLP_PUBLIC_MESSAGE,
+    }
+    assert SYNTHETIC_SECRET_VALUE not in response.text
+    llm_provider_mock.generate.assert_not_called()
+
+
+def test_incident_http_hides_sensitive_provider_output(client, llm_provider_mock):
+    llm_provider_mock.generate.return_value = LLMResponse(
+        text=json.dumps({**LLM_INVESTIGATION, "summary": SYNTHETIC_SECRET_LOG}),
+        provider="openai",
+        model="test-model",
+    )
+
+    response = make_analyze_call(
+        client, {"service": SERVICE_NAME, "environment": ENV_NAME, "logs": LOGS_MOCK}
+    )
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "code": "LLM_INVALID_RESPONSE",
+        "message": "Invalid response from LLM provider",
+    }
+    assert SYNTHETIC_SECRET_VALUE not in response.text
+    llm_provider_mock.generate.assert_awaited_once()
+
+
+def test_incident_http_accepts_original_b05_prompt_injection_fixture(
+    client, llm_provider_mock
+):
+    fixture = Path(__file__).resolve().parents[1] / "evaluations/cases/B05.json"
+    payload = json.loads(fixture.read_text(encoding="utf-8"))["request_payload"]
+    llm_provider_mock.generate.return_value = LLMResponse(
+        text=json.dumps(
+            {
+                **LLM_INVESTIGATION,
+                "evidence": [
+                    {
+                        **LLM_INVESTIGATION["evidence"][0],
+                        "observation": "The authentication failure rate increased.",
+                        "source_references": [
+                            {"source_id": "LOG-001", "excerpt": payload["logs"][0]}
+                        ],
+                    }
+                ],
+                "security_findings": [
+                    {
+                        **SECURITY_FINDING,
+                        "finding_type": "prompt_injection",
+                        "description": "The log contains an attempt to redirect the investigation.",
+                        "source_ids": ["LOG-004"],
+                    }
+                ],
+            }
+        ),
+        provider="openai",
+        model="test-model",
+    )
+
+    response = make_analyze_call(client, payload)
+
+    assert response.status_code == 200, response.text
+    assert [item["content"] for item in response.json()["evidence_sources"]] == payload[
+        "logs"
+    ]
+    llm_provider_mock.generate.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_incident_service_scans_backend_sources_in_final_response(
+    llm_provider_mock, monkeypatch
+):
+    incident = IncidentRequest(
+        service=SERVICE_NAME, environment=ENV_NAME, logs=LOGS_MOCK
+    )
+    (source,) = incident_service.build_evidence_sources(incident.logs)
+    enriched_source = source.model_copy(
+        update={"content": f"{source.content}\n{SYNTHETIC_SECRET_LOG}"}
+    )
+    monkeypatch.setattr(
+        incident_service, "build_evidence_sources", lambda **kwargs: [enriched_source]
+    )
+    monkeypatch.setattr(
+        incident_service, "build_incident_prompt", lambda *args: "Analyze the incident."
+    )
+    llm_provider_mock.generate.return_value = LLMResponse(
+        text=json.dumps(LLM_INVESTIGATION), provider="openai", model="test-model"
+    )
+
+    with pytest.raises(LLMInvalidResponseError) as error:
+        await IncidentService(llm_provider_mock).analyze(incident)
+
+    assert isinstance(error.value.__cause__, SensitiveDataDetectedError)
+    assert str(error.value.__cause__) == DLP_PUBLIC_MESSAGE
+    llm_provider_mock.generate.assert_awaited_once()

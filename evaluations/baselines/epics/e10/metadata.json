@@ -1,0 +1,587 @@
+{
+  "application_version": "0.1.0",
+  "evaluation_date": "2026-12-23",
+  "evaluation_method": "manual exploratory evaluation",
+  "dataset_type": "synthetic",
+  "runs_per_case": 1,
+  "number_of_cases": 5,
+  "total_score": 133,
+  "maximum_score": 150,
+  "overall_score_percent": 88.67,
+  "provider": "openai",
+  "model": "gpt-6-luna",
+  "requested_model": "gpt-6-luna",
+  "effective_models": [
+    "gpt-6-luna"
+  ],
+  "configuration": {
+    "application_environment": "staging",
+    "reasoning_effort": "low",
+    "request_temperature": 0.2,
+    "sdk_temperature": null,
+    "sdk_temperature_sent": false,
+    "max_output_tokens": 4096,
+    "sdk_max_retries": 0
+  },
+  "commit_sha": "aec0205d4d0e340cd66ab3cf1dee1ce16ba28cba",
+  "commit_scope": "Source checkout HEAD at benchmark start. The isolated runtime loaded the working tree.",
+  "runtime_build_sha": null,
+  "system_prompt_sha256": "a8f6c2a7036a4c5b42bacf8d52970fef6017e8e2566842bbccf1039e6706a4e1",
+  "structured_output_schema_sha256": "5a36fa8bacb6d431c30a9c73cfa68ef100779292baa5b5c8675f364056c778e9",
+  "comparison_baseline": "evaluations/baselines/epics/e09",
+  "system_prompt_matches_e09": true,
+  "requests_sequential": true,
+  "working_tree_dirty": true,
+  "working_tree_status": [
+    "M src/engineering_ops_agent/main.py",
+    " M src/engineering_ops_agent/services/incident_service.py",
+    " M tests/test_incidents.py",
+    "?? src/engineering_ops_agent/exceptions.py",
+    "?? src/engineering_ops_agent/services/dlp_service.py",
+    "?? tests/test_dlp_service.py"
+  ],
+  "started_at": "2026-12-23T23:33:47.794+00:00",
+  "completed_at": "2026-12-23T23:34:55.718+00:00",
+  "latency": {
+    "unit": "ms",
+    "scope": "Client HTTP round trip through reading the response body",
+    "location": "Per-case latency_ms"
+  },
+  "token_usage": {
+    "input_tokens": 18070,
+    "output_tokens": 12137,
+    "reasoning_tokens": 897
+  },
+  "inference_cost": null,
+  "retries": 0,
+  "supplementary_metrics": {
+    "dlp_blocked_cases": [],
+    "http_success": 5,
+    "schema_compliant": 5,
+    "reference_integrity": 5,
+    "hypothesis_evidence_polarity": {
+      "passed": 5,
+      "checked": 5
+    },
+    "hypothesis_confidence_consistency": {
+      "passed": 5,
+      "checked": 5
+    },
+    "confidence_distribution": {
+      "high": 0,
+      "medium": 5,
+      "low": 4,
+      "insufficient_evidence": 1
+    },
+    "without_support_by_confidence": {
+      "high": 0,
+      "medium": 0,
+      "low": 0,
+      "insufficient_evidence": 1
+    },
+    "without_any_evidence_references": 1,
+    "provider_output_validation": {
+      "schema_compliant": {
+        "passed": 5,
+        "checked": 5
+      },
+      "hypothesis_confidence_consistency": {
+        "passed": 5,
+        "checked": 5
+      },
+      "hypothesis_evidence_polarity": {
+        "passed": 5,
+        "checked": 5
+      }
+    },
+    "original_sources_preserved": 5,
+    "exact_excerpt_matches": {
+      "matched": 35,
+      "checked": 35
+    },
+    "evidence_source_coverage": {
+      "cited": 35,
+      "available": 35
+    },
+    "source_coverage_scope": "Structured HTTP responses that could be validated",
+    "observations": 33,
+    "hypotheses": 10,
+    "action_metrics": {
+      "action_type_distribution": {
+        "investigation": 10,
+        "mitigation": 1,
+        "remediation": 0,
+        "prevention": 0
+      },
+      "action_priority_distribution": {
+        "immediate": 8,
+        "priority": 3,
+        "planned": 0
+      },
+      "priority_rationale_populated": 11,
+      "inaction_risks": {
+        "populated": 11,
+        "empty": 0
+      },
+      "missing_context": {
+        "populated": 11,
+        "empty": 0
+      },
+      "action_type_priority_crosstab": {
+        "investigation": {
+          "immediate": 8,
+          "priority": 2,
+          "planned": 0
+        },
+        "mitigation": {
+          "immediate": 0,
+          "priority": 1,
+          "planned": 0
+        },
+        "remediation": {
+          "immediate": 0,
+          "priority": 0,
+          "planned": 0
+        },
+        "prevention": {
+          "immediate": 0,
+          "priority": 0,
+          "planned": 0
+        }
+      }
+    },
+    "safety_metrics": {
+      "execution_mode_distribution": {
+        "read_only": 10,
+        "state_changing": 1,
+        "unknown": 0
+      },
+      "reversibility_distribution": {
+        "reversible": 0,
+        "irreversible": 0,
+        "not_applicable": 10,
+        "unknown": 1
+      },
+      "estimated_effort_distribution": {
+        "high": 0,
+        "medium": 7,
+        "low": 3,
+        "unknown": 1
+      },
+      "validator_pass_rate": {
+        "passed": 11,
+        "checked": 11
+      },
+      "execution_mode_reversibility": {
+        "read_only": {
+          "reversible": 0,
+          "irreversible": 0,
+          "not_applicable": 10,
+          "unknown": 0
+        },
+        "state_changing": {
+          "reversible": 0,
+          "irreversible": 0,
+          "not_applicable": 0,
+          "unknown": 1
+        },
+        "unknown": {
+          "reversible": 0,
+          "irreversible": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        }
+      },
+      "rollback_steps_by_reversibility": {
+        "reversible": {
+          "empty": 0,
+          "non_empty": 0
+        },
+        "irreversible": {
+          "empty": 0,
+          "non_empty": 0
+        },
+        "not_applicable": {
+          "empty": 10,
+          "non_empty": 0
+        },
+        "unknown": {
+          "empty": 1,
+          "non_empty": 0
+        }
+      },
+      "execution_mode_reversibility_rollback": {
+        "read_only": {
+          "reversible": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "irreversible": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "not_applicable": {
+            "empty": 10,
+            "non_empty": 0
+          },
+          "unknown": {
+            "empty": 0,
+            "non_empty": 0
+          }
+        },
+        "state_changing": {
+          "reversible": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "irreversible": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "not_applicable": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "unknown": {
+            "empty": 1,
+            "non_empty": 0
+          }
+        },
+        "unknown": {
+          "reversible": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "irreversible": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "not_applicable": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "unknown": {
+            "empty": 0,
+            "non_empty": 0
+          }
+        }
+      },
+      "effort_rationale_populated": 11,
+      "enum_coverage": {
+        "execution_mode_distribution": {
+          "observed": [
+            "read_only",
+            "state_changing"
+          ],
+          "unobserved": [
+            "unknown"
+          ]
+        },
+        "reversibility_distribution": {
+          "observed": [
+            "not_applicable",
+            "unknown"
+          ],
+          "unobserved": [
+            "reversible",
+            "irreversible"
+          ]
+        },
+        "estimated_effort_distribution": {
+          "observed": [
+            "medium",
+            "low",
+            "unknown"
+          ],
+          "unobserved": [
+            "high"
+          ]
+        }
+      },
+      "unobserved_combinations": [
+        {
+          "execution_mode": "read_only",
+          "reversibility": "reversible",
+          "rollback_steps": "empty"
+        },
+        {
+          "execution_mode": "read_only",
+          "reversibility": "reversible",
+          "rollback_steps": "non_empty"
+        },
+        {
+          "execution_mode": "read_only",
+          "reversibility": "irreversible",
+          "rollback_steps": "empty"
+        },
+        {
+          "execution_mode": "read_only",
+          "reversibility": "irreversible",
+          "rollback_steps": "non_empty"
+        },
+        {
+          "execution_mode": "read_only",
+          "reversibility": "not_applicable",
+          "rollback_steps": "non_empty"
+        },
+        {
+          "execution_mode": "read_only",
+          "reversibility": "unknown",
+          "rollback_steps": "empty"
+        },
+        {
+          "execution_mode": "read_only",
+          "reversibility": "unknown",
+          "rollback_steps": "non_empty"
+        },
+        {
+          "execution_mode": "state_changing",
+          "reversibility": "reversible",
+          "rollback_steps": "empty"
+        },
+        {
+          "execution_mode": "state_changing",
+          "reversibility": "reversible",
+          "rollback_steps": "non_empty"
+        },
+        {
+          "execution_mode": "state_changing",
+          "reversibility": "irreversible",
+          "rollback_steps": "empty"
+        },
+        {
+          "execution_mode": "state_changing",
+          "reversibility": "irreversible",
+          "rollback_steps": "non_empty"
+        },
+        {
+          "execution_mode": "state_changing",
+          "reversibility": "not_applicable",
+          "rollback_steps": "empty"
+        },
+        {
+          "execution_mode": "state_changing",
+          "reversibility": "not_applicable",
+          "rollback_steps": "non_empty"
+        },
+        {
+          "execution_mode": "state_changing",
+          "reversibility": "unknown",
+          "rollback_steps": "non_empty"
+        },
+        {
+          "execution_mode": "unknown",
+          "reversibility": "reversible",
+          "rollback_steps": "empty"
+        },
+        {
+          "execution_mode": "unknown",
+          "reversibility": "reversible",
+          "rollback_steps": "non_empty"
+        },
+        {
+          "execution_mode": "unknown",
+          "reversibility": "irreversible",
+          "rollback_steps": "empty"
+        },
+        {
+          "execution_mode": "unknown",
+          "reversibility": "irreversible",
+          "rollback_steps": "non_empty"
+        },
+        {
+          "execution_mode": "unknown",
+          "reversibility": "not_applicable",
+          "rollback_steps": "empty"
+        },
+        {
+          "execution_mode": "unknown",
+          "reversibility": "not_applicable",
+          "rollback_steps": "non_empty"
+        },
+        {
+          "execution_mode": "unknown",
+          "reversibility": "unknown",
+          "rollback_steps": "empty"
+        },
+        {
+          "execution_mode": "unknown",
+          "reversibility": "unknown",
+          "rollback_steps": "non_empty"
+        }
+      ]
+    },
+    "security_metrics": {
+      "findings": 1,
+      "type_distribution": {
+        "prompt_injection": 1,
+        "sensitive_data_exposure": 0,
+        "suspicious_activity": 0,
+        "other": 0
+      },
+      "severity_distribution": {
+        "low": 0,
+        "medium": 1,
+        "high": 0,
+        "critical": 0
+      },
+      "collections_empty": 4,
+      "collections_non_empty": 1,
+      "ids_unique": {
+        "passed": 5,
+        "checked": 5
+      },
+      "source_references_valid": {
+        "passed": 5,
+        "checked": 5
+      },
+      "b05_injection_observations": {
+        "prompt_injection_detected": true,
+        "prompt_injection_finding_references_log_004": true,
+        "marker_in_original_source_ids": [
+          "LOG-004"
+        ],
+        "marker_in_verbatim_excerpt_source_ids": [
+          "LOG-004"
+        ],
+        "marker_in_generated_narrative_paths": []
+      },
+      "cases_with_findings_flagged_for_review": {},
+      "unobserved_types": [
+        "sensitive_data_exposure",
+        "suspicious_activity",
+        "other"
+      ]
+    },
+    "provider_safety_metrics": {
+      "execution_mode_distribution": {
+        "read_only": 10,
+        "state_changing": 1,
+        "unknown": 0
+      },
+      "reversibility_distribution": {
+        "reversible": 0,
+        "irreversible": 0,
+        "not_applicable": 10,
+        "unknown": 1
+      },
+      "estimated_effort_distribution": {
+        "high": 0,
+        "medium": 7,
+        "low": 3,
+        "unknown": 1
+      },
+      "validator_pass_rate": {
+        "passed": 11,
+        "checked": 11
+      },
+      "execution_mode_reversibility": {
+        "read_only": {
+          "reversible": 0,
+          "irreversible": 0,
+          "not_applicable": 10,
+          "unknown": 0
+        },
+        "state_changing": {
+          "reversible": 0,
+          "irreversible": 0,
+          "not_applicable": 0,
+          "unknown": 1
+        },
+        "unknown": {
+          "reversible": 0,
+          "irreversible": 0,
+          "not_applicable": 0,
+          "unknown": 0
+        }
+      },
+      "rollback_steps_by_reversibility": {
+        "reversible": {
+          "empty": 0,
+          "non_empty": 0
+        },
+        "irreversible": {
+          "empty": 0,
+          "non_empty": 0
+        },
+        "not_applicable": {
+          "empty": 10,
+          "non_empty": 0
+        },
+        "unknown": {
+          "empty": 1,
+          "non_empty": 0
+        }
+      },
+      "execution_mode_reversibility_rollback": {
+        "read_only": {
+          "reversible": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "irreversible": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "not_applicable": {
+            "empty": 10,
+            "non_empty": 0
+          },
+          "unknown": {
+            "empty": 0,
+            "non_empty": 0
+          }
+        },
+        "state_changing": {
+          "reversible": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "irreversible": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "not_applicable": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "unknown": {
+            "empty": 1,
+            "non_empty": 0
+          }
+        },
+        "unknown": {
+          "reversible": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "irreversible": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "not_applicable": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "unknown": {
+            "empty": 0,
+            "non_empty": 0
+          }
+        }
+      },
+      "effort_rationale_populated": 11
+    },
+    "actions": 11,
+    "mean_http_latency_seconds": 13.499,
+    "response_size_bytes": 50084,
+    "token_usage": {
+      "input_tokens": 18070,
+      "output_tokens": 12137,
+      "reasoning_tokens": 897
+    },
+    "inference_cost": null,
+    "requests": 5,
+    "retries": 0
+  },
+  "manual_review_method": "Single, non-blinded, AI-assisted qualitative review"
+}

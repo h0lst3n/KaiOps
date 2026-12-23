@@ -1,0 +1,2 @@
+class SensitiveDataDetectedError(Exception):
+    pass

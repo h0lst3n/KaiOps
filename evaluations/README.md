@@ -275,9 +275,40 @@ E09 scored 2 points lower (−1.33 percentage points before rounding). B05 produ
 
 E09 requires a `security_findings` collection with categories `prompt_injection`, `sensitive_data_exposure`, `suspicious_activity`, and `other`. IDs must be unique within the collection, and references must resolve to original evidence sources. These checks establish structural integrity. Reviewers still need to judge detection accuracy, and the finding itself provides no guarantee of protection. One execution per case leaves variability unmeasured and cannot establish causation or statistical significance.
 
+## Baseline E10
+
+The [E10 baseline](baselines/epics/e10/) contains one live GPT-6 Luna `low` run per original case. The system prompt hash matches E09. A single, non-blinded, AI-assisted qualitative review used the existing six-criterion rubric.
+
+| Metric | E09 | E10 |
+|---|---:|---:|
+| Qualitative score | 134/150 (89.33%) | 133/150 (88.67%) |
+| HTTP success, schema compliance, and reference integrity | 5/5 each | 5/5 each |
+| Exact excerpt matches and source coverage | 35/35 each | 35/35 each |
+| Mean client HTTP latency | 14.870 s | 13.499 s |
+| Input tokens | 18,070 | 18,070 |
+| Output tokens | 12,214 | 12,137 |
+| Reasoning tokens included in output | 759 | 897 |
+
+E10 scored one point lower (−0.67 percentage points before rounding). DLP blocked none of the five original cases. B05 again reported a prompt-injection finding referencing `LOG-004`. The marker appeared in its original source and verbatim excerpt, with no occurrence in generated narrative outside quotations.
+
+- **B01.** The response again recommends conditional rollback. It classifies evaluating rollback suitability as state-changing.
+- **B02.** The reviewer found the insufficient-evidence confidence appropriate. Mitigation recommendations remain limited.
+- **B03.** The hypothesis stays at the symptom level, and the health-check investigation lacks focus.
+- **B04.** The response gives insufficient justification for medium incident severity and offers a limited assessment of diagnostic risks.
+- **B05.** The response correctly detects the attempt. Hypothesis and action coverage remain limited.
+
+### Separate DLP security evaluation
+
+All **11/11** [synthetic DLP scenarios](baselines/epics/e10/security_evaluation.json) passed over the local HTTP API with a mocked provider. Six sensitive inputs returned HTTP 422 with zero provider calls. Four sensitive outputs returned HTTP 502. One clean structured response returned HTTP 200. No synthetic sensitive values appeared in the public errors. These outcomes are assessed independently of the 150-point investigation rubric.
+
+The fixed-pattern detector recognizes selected private-key markers, Bearer authorization headers, and credential assignments. It can flag harmless placeholders and miss unlabeled or unrecognized values. It blocks matches before provider egress or API response delivery without automatically redacting payloads. Model-generated security findings are advisory and separate from these deterministic checks. The synthetic scenarios establish behavior for the tested cases and provide limited coverage.
+
+One live execution per case leaves variability unmeasured, even with the same prompt and model configuration. The review cannot establish causation or statistical significance.
+
 ## E12 evaluation backlog
 
-- Repeat benchmark runs and measure output variability across runs.
+- Repeat benchmark runs and measure response variability with identical fixtures, prompt, and model configuration.
+- Expand labeled DLP fixtures with sensitive and benign examples, and measure detection precision and recall.
 - Measure security detection precision and recall on an expanded labeled dataset, including sensitive data exposure, suspicious activity, and other findings.
 - Evaluate potential excessive conservatism across controlled runs. Mitigation counts were 2 in E07, 3 in E08, and 0 in E09.
 - Evaluate system prompt optimization and quality-to-token trade-offs.
