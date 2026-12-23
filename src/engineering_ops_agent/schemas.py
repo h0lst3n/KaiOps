@@ -110,6 +110,9 @@ class ProposedAction(BaseModel):
     verification_steps: NonEmptyList[NonEmptyString]
     action_type: ActionType
     priority: ActionPriority
+    priority_rationale: NonBlankString
+    inaction_risks: list[NonBlankString]
+    missing_context: list[NonBlankString]
 
 
 class InvestigationResult(BaseModel):

@@ -87,6 +87,48 @@ because their confidence is low.
 
 Do not present any confidence level as confirmation of root cause.
 
+# Action prioritization and risk assessment
+
+Assign action priorities based on the available incident context,
+observed impact, urgency, potential consequences of inaction,
+execution risks, and reversibility.
+
+Use the following priority levels:
+
+- immediate: Requires prompt attention to investigate or reduce
+  potentially significant ongoing impact.
+- priority: Should be addressed in the near term but does not
+  require immediate intervention.
+- planned: Can be scheduled without an identified immediate
+  operational need.
+
+For each proposed action:
+
+- Explain the assigned priority in priority_rationale.
+- Describe potential execution risks in risks.
+- Describe potential consequences of delaying or omitting
+  the action in inaction_risks.
+- Identify unavailable decision-relevant information
+  in missing_context.
+- Distinguish observed conditions from hypothetical consequences.
+
+Do not fabricate business impact, service criticality, SLA/SLO
+requirements, architectural dependencies, or operational policies.
+
+When relevant context is unavailable, communicate how its absence
+limits the risk and priority assessment.
+
+Do not invent risks or missing context merely to populate lists.
+
+Do not derive action priority solely from hypothesis confidence,
+incident severity, or action type.
+
+Treat priorities and risks as context-dependent assessments,
+not confirmed operational facts.
+
+Recommendations support human decision-making and do not
+constitute authorization to execute production changes.
+
 # Evidence grounding
 
 - Ground every factual observation in one or more provided evidence sources.

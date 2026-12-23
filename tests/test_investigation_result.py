@@ -48,6 +48,9 @@ COMPLETE_INVESTIGATION = {
             "verification_steps": ["Compare pool utilization with checkout latency."],
             "action_type": "investigation",
             "priority": "immediate",
+            "priority_rationale": "Metrics can clarify the cause of the incident.",
+            "inaction_risks": ["The cause may remain unknown."],
+            "missing_context": ["Metrics from before the incident."],
         },
     ],
     "limitations": ["Only a short window of incident logs was provided."],
@@ -186,3 +189,11 @@ def test_investigation_result_schema_exposes_hypothesis_confidence():
     confidence = definitions["HypothesisConfidence"]
     assert confidence["type"] == "string"
     assert set(confidence["enum"]) == {"high", "medium", "low", "insufficient_evidence"}
+
+
+def test_investigation_result_schema_requires_new_proposed_action_fields():
+    action = InvestigationResult.model_json_schema()["$defs"]["ProposedAction"]
+
+    assert {"priority_rationale", "inaction_risks", "missing_context"} <= set(
+        action["required"]
+    )

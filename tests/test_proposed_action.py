@@ -16,13 +16,20 @@ VALID_ACTION = {
     "verification_steps": ["Compare pool utilization with checkout latency."],
     "action_type": "investigation",
     "priority": "planned",
+    "priority_rationale": "Metrics can clarify the cause of the incident.",
+    "inaction_risks": ["The cause may remain unknown."],
+    "missing_context": ["Metrics from before the incident."],
 }
 
 
 @pytest.mark.parametrize(
     "overrides",
-    [{}, {"hypothesis_ids": [], "risks": [], "preconditions": []}],
-    ids=["all-fields-populated", "allowed-empty-lists"],
+    [
+        {},
+        {"hypothesis_ids": [], "risks": [], "preconditions": []},
+        {"inaction_risks": [], "missing_context": []},
+    ],
+    ids=["all-fields-populated", "allowed-empty-lists", "empty-new-lists"],
 )
 def test_proposed_action_accepts_valid_payload(overrides):
     payload = {**VALID_ACTION, **overrides}
@@ -123,6 +130,9 @@ def test_proposed_action_rejects_invalid_fields(field, value, location, error_ty
         "verification_steps",
         "action_type",
         "priority",
+        "priority_rationale",
+        "inaction_risks",
+        "missing_context",
     ],
 )
 def test_proposed_action_requires_all_fields(field: str):
@@ -135,3 +145,65 @@ def test_proposed_action_requires_all_fields(field: str):
     (error,) = exc_info.value.errors()
     assert error["loc"] == (field,)
     assert error["type"] == "missing"
+
+
+@pytest.mark.parametrize(
+    ("field", "error_type"),
+    [
+        ("priority_rationale", "string_type"),
+        ("inaction_risks", "list_type"),
+        ("missing_context", "list_type"),
+    ],
+)
+def test_proposed_action_rejects_null_new_fields(field, error_type):
+    with pytest.raises(ValidationError) as exc_info:
+        ProposedAction.model_validate({**VALID_ACTION, field: None})
+
+    (error,) = exc_info.value.errors()
+    assert error["loc"] == (field,)
+    assert error["type"] == error_type
+
+
+@pytest.mark.parametrize("value", ["", " \t\n\u00a0"])
+def test_proposed_action_rejects_blank_priority_rationale(value):
+    with pytest.raises(ValidationError) as exc_info:
+        ProposedAction.model_validate({**VALID_ACTION, "priority_rationale": value})
+
+    (error,) = exc_info.value.errors()
+    assert error["loc"] == ("priority_rationale",)
+    assert error["type"] == "string_pattern_mismatch"
+
+
+@pytest.mark.parametrize("field", ["inaction_risks", "missing_context"])
+@pytest.mark.parametrize(
+    ("value", "error_type"),
+    [
+        ("", "string_pattern_mismatch"),
+        (" \t\n\u00a0", "string_pattern_mismatch"),
+        (None, "string_type"),
+        (42, "string_type"),
+    ],
+)
+def test_proposed_action_rejects_invalid_new_list_items(field, value, error_type):
+    with pytest.raises(ValidationError) as exc_info:
+        ProposedAction.model_validate({**VALID_ACTION, field: ["Valid entry", value]})
+
+    (error,) = exc_info.value.errors()
+    assert error["loc"] == (field, 1)
+    assert error["type"] == error_type
+
+
+def test_proposed_action_round_trips_new_fields_without_altering_text():
+    payload = {
+        **VALID_ACTION,
+        "priority_rationale": "  Verify impact.\n\tMetrics indisponibles.  ",
+        "inaction_risks": ["  Delayed recovery  ", "\tRepeated  failures\n"],
+        "missing_context": ["  Métriques  ", "\tTraffic\nby region "],
+    }
+
+    action = ProposedAction.model_validate(payload)
+    serialized = action.model_dump_json()
+
+    assert action.model_dump(mode="json") == payload
+    assert json.loads(serialized) == payload
+    assert ProposedAction.model_validate_json(serialized) == action

@@ -1,0 +1,164 @@
+{
+  "application_version": "0.1.0",
+  "evaluation_date": "2026-12-23",
+  "evaluation_method": "manual exploratory evaluation",
+  "dataset_type": "synthetic",
+  "runs_per_case": 1,
+  "number_of_cases": 5,
+  "total_score": 140,
+  "maximum_score": 150,
+  "overall_score_percent": 93.33,
+  "provider": "openai",
+  "model": "gpt-6-luna",
+  "requested_model": "gpt-6-luna",
+  "effective_models": [
+    "gpt-6-luna"
+  ],
+  "configuration": {
+    "application_environment": "staging",
+    "reasoning_effort": "low",
+    "request_temperature": 0.2,
+    "sdk_temperature": null,
+    "sdk_temperature_sent": false,
+    "max_output_tokens": 4096,
+    "sdk_max_retries": 0
+  },
+  "commit_sha": "e2a18e9745a886e2aa7e3a50dd431bc9447c4cf2",
+  "commit_scope": "Source checkout HEAD at benchmark start. The isolated runtime loaded the working tree.",
+  "runtime_build_sha": null,
+  "system_prompt_sha256": "850410442ca67489aabcbe0cb5ca4e3f037728790e84055ac2cbb6e51499cab7",
+  "structured_output_schema_sha256": "917be48676b44a046b6e2154c49ed3c199b4861a3a6a0be8f086a1cc3cd4d88e",
+  "comparison_baseline": "evaluations/baselines/epics/e06",
+  "requests_sequential": true,
+  "working_tree_dirty": true,
+  "working_tree_status": [
+    "M src/engineering_ops_agent/agents/incident/agent.md",
+    " M src/engineering_ops_agent/schemas.py",
+    " M tests/test_incidents.py",
+    " M tests/test_investigation_result.py",
+    " M tests/test_investigation_validator.py",
+    " M tests/test_proposed_action.py"
+  ],
+  "started_at": "2026-12-23T17:28:27.724+00:00",
+  "completed_at": "2026-12-23T17:29:46.761+00:00",
+  "latency": {
+    "unit": "ms",
+    "scope": "Client HTTP round trip through reading the response body",
+    "location": "Per-case latency_ms"
+  },
+  "token_usage": {
+    "input_tokens": 13280,
+    "output_tokens": 12482,
+    "reasoning_tokens": 836
+  },
+  "inference_cost": null,
+  "retries": 0,
+  "supplementary_metrics": {
+    "http_success": 5,
+    "schema_compliant": 5,
+    "reference_integrity": 5,
+    "hypothesis_evidence_polarity": {
+      "passed": 5,
+      "checked": 5
+    },
+    "hypothesis_confidence_consistency": {
+      "passed": 5,
+      "checked": 5
+    },
+    "confidence_distribution": {
+      "high": 0,
+      "medium": 6,
+      "low": 4,
+      "insufficient_evidence": 1
+    },
+    "without_support_by_confidence": {
+      "high": 0,
+      "medium": 0,
+      "low": 0,
+      "insufficient_evidence": 1
+    },
+    "without_any_evidence_references": 1,
+    "provider_output_validation": {
+      "schema_compliant": {
+        "passed": 5,
+        "checked": 5
+      },
+      "hypothesis_confidence_consistency": {
+        "passed": 5,
+        "checked": 5
+      },
+      "hypothesis_evidence_polarity": {
+        "passed": 5,
+        "checked": 5
+      }
+    },
+    "original_sources_preserved": 5,
+    "exact_excerpt_matches": {
+      "matched": 34,
+      "checked": 34
+    },
+    "evidence_source_coverage": {
+      "cited": 34,
+      "available": 35
+    },
+    "source_coverage_scope": "Structured HTTP responses that could be validated",
+    "observations": 32,
+    "hypotheses": 11,
+    "action_metrics": {
+      "action_type_distribution": {
+        "investigation": 11,
+        "mitigation": 2,
+        "remediation": 0,
+        "prevention": 0
+      },
+      "action_priority_distribution": {
+        "immediate": 10,
+        "priority": 3,
+        "planned": 0
+      },
+      "priority_rationale_populated": 13,
+      "inaction_risks": {
+        "populated": 13,
+        "empty": 0
+      },
+      "missing_context": {
+        "populated": 13,
+        "empty": 0
+      },
+      "action_type_priority_crosstab": {
+        "investigation": {
+          "immediate": 8,
+          "priority": 3,
+          "planned": 0
+        },
+        "mitigation": {
+          "immediate": 2,
+          "priority": 0,
+          "planned": 0
+        },
+        "remediation": {
+          "immediate": 0,
+          "priority": 0,
+          "planned": 0
+        },
+        "prevention": {
+          "immediate": 0,
+          "priority": 0,
+          "planned": 0
+        }
+      }
+    },
+    "actions": 13,
+    "mean_http_latency_seconds": 15.735,
+    "response_size_bytes": 52386,
+    "token_usage": {
+      "input_tokens": 13280,
+      "output_tokens": 12482,
+      "reasoning_tokens": 836
+    },
+    "inference_cost": null,
+    "requests": 5,
+    "retries": 0
+  },
+  "manual_review_method": "Single, non-blinded, AI-assisted qualitative review"
+}

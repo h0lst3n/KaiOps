@@ -69,6 +69,9 @@ LLM_INVESTIGATION = {
             "verification_steps": ["Compare availability against the incident window."],
             "action_type": "investigation",
             "priority": "immediate",
+            "priority_rationale": "Metrics can clarify the cause of the incident.",
+            "inaction_risks": ["The cause may remain unknown."],
+            "missing_context": ["Metrics from before the incident."],
         },
     ],
     "limitations": ["Only request logs were supplied."],
@@ -804,3 +807,15 @@ def test_incident_openapi_exposes_hypothesis_confidence(client: TestClient):
     confidence = components["HypothesisConfidence"]
     assert confidence["type"] == "string"
     assert set(confidence["enum"]) == {"high", "medium", "low", "insufficient_evidence"}
+
+
+def test_incident_openapi_requires_new_proposed_action_fields(client: TestClient):
+    response = client.get("/openapi.json")
+
+    assert response.status_code == 200
+    components = response.json()["components"]["schemas"]
+    actions = components["InvestigationResult"]["properties"]["proposed_actions"]
+    assert actions["items"]["$ref"] == "#/components/schemas/ProposedAction"
+    assert {"priority_rationale", "inaction_risks", "missing_context"} <= set(
+        components["ProposedAction"]["required"]
+    )

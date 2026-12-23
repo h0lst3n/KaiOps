@@ -138,7 +138,10 @@ The `IncidentResponse` contains the investigation and the source records it can 
         "preconditions": ["Read access to staging metrics."],
         "verification_steps": ["Compare pool utilization and HTTP 503 rates over the same time window."],
         "action_type": "investigation",
-        "priority": "immediate"
+        "priority": "immediate",
+        "priority_rationale": "Review pool utilization during triage to inform stabilization decisions.",
+        "inaction_risks": ["If saturation persists, its contribution to checkout errors may go undetected."],
+        "missing_context": ["Connection pool utilization during the incident."]
       }
     ],
     "limitations": ["The input contains two log entries and no aggregate metrics."]
@@ -169,6 +172,8 @@ The tests mock external SDK interactions and require no OpenAI credentials. GitH
 In the [E05 benchmark](evaluations/README.md#baseline-e05), all five responses passed polarity validation. Applying the same check retrospectively to the E04 GPT-6 Luna `low` responses gave four passes. The E05 qualitative score was 138/150, compared with 141/150 for E04 `low`. The comparison used one execution per case and a non-blinded, AI-assisted review.
 
 ## Current limitations and security
+
+The E07 response contract requires `priority_rationale`, `inaction_risks`, and `missing_context` on every proposed action. The two lists may be empty when appropriate. Priority and risk depend on incident context. E07 adds schema constraints for the new fields and leaves judgments about appropriate priority to human operators. It adds no deterministic priority validator. See the [E07 benchmark](evaluations/README.md#baseline-e07).
 
 - Use this release for local evaluation with synthetic or redacted data. The analysis route has no application-level authentication or rate limiting.
 - Incident logs and descriptions are sent to the configured OpenAI model. Remove credentials, customer data, and internal identifiers before submitting evidence. The adapter sends `store=False`; review your provider's data handling rules before using operational data.

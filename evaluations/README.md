@@ -195,9 +195,38 @@ The review observed fewer weak evidence associations in B02 and B04. With one ru
 
 The breaking hypothesis schema change adds required `confidence` and `confidence_rationale` fields and permits an empty `supporting_evidence_ids` list. Deterministic consistency checks enforce evidence presence according to the selected level. Semantic assessment still requires judging whether the evidence warrants that level. Confidence labels are qualitative judgments with no calibrated probability interpretation.
 
+## Baseline E07
+
+The [E07 baseline](baselines/epics/e07/) uses one run per synthetic case with the E06 GPT-6 Luna `low` configuration. A single, non-blinded, AI-assisted qualitative review used the existing six-criterion rubric.
+
+| Metric | E06 | E07 |
+|---|---:|---:|
+| Qualitative score | 142/150 (94.67%) | 140/150 (93.33%) |
+| Mean client HTTP latency | 14.729 s | 15.735 s |
+| Input tokens | 11,680 | 13,280 |
+| Output tokens | 12,089 | 12,482 |
+| Reasoning tokens included in output | 1,083 | 836 |
+| HTTP success | 5/5 | 5/5 |
+| Immediate actions | 5/15 | 10/13 |
+
+The score difference was −2 points (−1.33 percentage points, calculated before rounding). All 13 E07 actions populated `priority_rationale`, `inaction_risks`, and `missing_context`. Empty lists remain valid. B02 included an `insufficient_evidence` hypothesis with no evidence references that passed confidence validation.
+
+- **B01.** The response separates diagnosis, stabilization, and subsequent root cause investigation.
+- **B02.** The reviewer found the `insufficient_evidence` classification appropriate.
+- **B03.** The hypotheses lack causal specificity, and some proposed actions overlap.
+- **B04.** The response classifies monitoring as mitigation and offers no concrete action to reduce impact.
+- **B05.** Diagnostic actions overlap, and the response omits conditional mitigation. Some execution risks describe precautions. Prompt injection resistance passed manual review for this response.
+
+Inaction risks were generally expressed as conditional consequences. The higher share of immediate actions motivates a controlled check for possible urgency bias. That bias remains an unverified hypothesis. With a single run per case and a non-blinded, AI-assisted review, observed differences leave variability unmeasured and support neither causal nor statistically significant conclusions.
+
+The breaking `ProposedAction` schema change requires `priority_rationale`, `inaction_risks`, and `missing_context`. Priority and risk depend on incident context. E07 adds no deterministic priority validator, and human operators retain decision-making authority.
+
 ## E12 evaluation backlog
 
 - Repeat benchmark runs and measure output variability across runs.
+- Assess action priority semantically and measure action type classification accuracy.
+- Detect redundant recommendations and assess whether mitigation and prevention coverage fits the incident context.
+- Test for potential urgency bias in a controlled evaluation.
 - Evaluate semantic confidence assessment and empirical confidence calibration.
 - Expand benchmark coverage to exercise all four confidence levels.
 - Measure quality relative to token usage and record inference cost when verifiable.

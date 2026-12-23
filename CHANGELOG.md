@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Breaking API change.** Proposed actions now require a non-blank `priority_rationale` and two lists, `inaction_risks` and `missing_context`. Both lists may be empty and accept only non-blank strings. Priority and risk remain context-dependent assessments for human review.
+- Recorded E07 at 140/150 versus 142/150 for E06. The [E07 benchmark](evaluations/README.md#baseline-e07) records action distributions, review findings, and E12 follow-up.
+
 - **Breaking API change.** Hypotheses now require a qualitative `confidence` level and a non-blank `confidence_rationale`. The required `supporting_evidence_ids` list may be empty. The investigation validator enforces evidence requirements for each confidence level.
 - Recorded E06 at 142/150 versus 138/150 for E05. All 12 E06 hypotheses met the deterministic confidence rules. See the [benchmark results](evaluations/README.md#baseline-e06) for token usage, review findings, and limitations.
 - Added deterministic hypothesis evidence polarity validation. An evidence ID that appears in both roles for the same hypothesis causes HTTP 502 with `LLM_INVALID_RESPONSE`. Updated the system prompt to encourage testable hypotheses, careful evidence classification, and separation of incident onset from contributing factors.
