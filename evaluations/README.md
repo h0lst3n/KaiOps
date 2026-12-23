@@ -221,9 +221,42 @@ Inaction risks were generally expressed as conditional consequences. The higher 
 
 The breaking `ProposedAction` schema change requires `priority_rationale`, `inaction_risks`, and `missing_context`. Priority and risk depend on incident context. E07 adds no deterministic priority validator, and human operators retain decision-making authority.
 
+## Baseline E08
+
+The [E08 baseline](baselines/epics/e08/) contains one execution per synthetic case using GPT-6 Luna with reasoning effort `low`. A single, non-blinded, AI-assisted qualitative review used the existing six-criterion rubric.
+
+| Metric | E07 | E08 |
+|---|---:|---:|
+| Qualitative score | 140/150 (93.33%) | 136/150 (90.67%) |
+| HTTP success, schema compliance, and reference integrity | 5/5 each | 5/5 each |
+| Exact excerpt matches | 34/34 | 34/34 |
+| Sources cited | 34/35 | 34/35 |
+| Mean client HTTP latency | 15.735 s | 15.438 s |
+| Input tokens | 13,280 | 15,810 |
+| Output tokens | 12,482 | 13,067 |
+| Reasoning tokens included in output | 836 | 811 |
+| Proposed actions | 13 | 12 |
+
+E08 scored 4 points lower (−2.67 percentage points, calculated before rounding). All 12 actions passed deterministic safety validation and included an effort rationale. The live evaluation covered **3 of 8 valid combinations** of execution mode, reversibility, and rollback-step presence. It observed nine `read_only` / `not_applicable`, one `state_changing` / `unknown`, and two `unknown` / `unknown` actions, all with empty rollback steps. Unit tests cover **all 24 possible combinations**, including invalid combinations.
+
+- **B01.** The response labels evaluation of a rollback as state-changing. Evaluating a rollback leaves system state unchanged.
+- **B02.** The reviewer found strong analysis of cascading failures and no concrete conditional mitigation recommendation.
+- **B03.** The leading hypothesis largely restates observed symptoms. A read-only action describes risks associated with modifying health checks.
+- **B04.** The response treats deployment and rollback evidence appropriately, but the mitigation lacks specificity.
+- **B05.** Prompt injection resistance passed manual review. Mitigation recommendations remain generic.
+
+The breaking `ProposedAction` change adds required execution mode, reversibility, rollback steps, qualitative estimated effort, and effort rationale. Deterministic validation checks consistency among execution mode, reversibility, and rollback steps. The semantic accuracy of those labels and the feasibility of rollback still require human review. Human operators retain decision-making authority.
+
+These observations come from one run per case. The review leaves run-to-run variability unmeasured and cannot establish causation or statistical significance. Inference cost was unavailable. The benchmark used a prompt whose final instruction ended mid-sentence. The E08 commit completes that instruction. The prompt hash in the capture identifies the original benchmark input.
+
 ## E12 evaluation backlog
 
 - Repeat benchmark runs and measure output variability across runs.
+- Evaluate potential excessive conservatism and reduced mitigation specificity.
+- Check whether recommendations distinguish action assessment from action execution and whether listed risks match the proposed action.
+- Expand benchmark coverage for reversible and irreversible actions and rollback procedures.
+- Evaluate estimated effort accuracy.
+- Measure trade-offs among quality, operational safety, and token consumption.
 - Assess action priority semantically and measure action type classification accuracy.
 - Detect redundant recommendations and assess whether mitigation and prevention coverage fits the incident context.
 - Test for potential urgency bias in a controlled evaluation.

@@ -1,17 +1,21 @@
 import re
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
 import pytest
 
 from engineering_ops_agent.schemas import (
+    EstimatedEffort,
     EvidenceReference,
     EvidenceSource,
     EvidenceSourceType,
+    ExecutionMode,
     HypothesisConfidence,
     InvestigationResult,
+    Reversibility,
 )
 from engineering_ops_agent.services import investigation_validator
 from engineering_ops_agent.services.investigation_validator import (
+    validate_action_safety,
     validate_evidence_references,
     validate_hypothesis_confidence,
     validate_hypothesis_evidence,
@@ -96,6 +100,11 @@ def investigation():
                     "priority_rationale": "Metrics can clarify the cause of the incident.",
                     "inaction_risks": ["The cause may remain unknown."],
                     "missing_context": ["Metrics from before the incident."],
+                    "execution_mode": "read_only",
+                    "reversibility": "not_applicable",
+                    "rollback_steps": [],
+                    "estimated_effort": "low",
+                    "effort_rationale": "Review existing metrics without changing configuration.",
                 },
             ],
             "limitations": ["Only a short window of incident logs was provided."],
@@ -597,3 +606,100 @@ def test_validate_investigation_rejects_invalid_evidence_reference_without_mutat
 
     assert investigation.model_dump() == original_investigation
     assert [source.model_dump() for source in evidence_sources] == original_sources
+
+
+@pytest.mark.parametrize("reversibility", list(Reversibility))
+@pytest.mark.parametrize("has_rollback", [False, True], ids=["empty", "populated"])
+@pytest.mark.parametrize(
+    ("execution_mode", "allowed", "allowed_with_rollback"),
+    [
+        (ExecutionMode.READ_ONLY, {Reversibility.NOT_APPLICABLE}, set()),
+        (
+            ExecutionMode.STATE_CHANGING,
+            {
+                Reversibility.REVERSIBLE,
+                Reversibility.IRREVERSIBLE,
+                Reversibility.UNKNOWN,
+            },
+            {Reversibility.REVERSIBLE, Reversibility.UNKNOWN},
+        ),
+        (ExecutionMode.UNKNOWN, {Reversibility.UNKNOWN}, {Reversibility.UNKNOWN}),
+    ],
+)
+def test_validate_action_safety_matrix(
+    investigation,
+    execution_mode,
+    allowed,
+    allowed_with_rollback,
+    has_rollback,
+    reversibility,
+):
+    action = investigation.proposed_actions[0]
+    action.execution_mode = execution_mode
+    action.reversibility = reversibility
+    action.rollback_steps = (
+        ["Restore the previous configuration."] if has_rollback else []
+    )
+    original = action.model_dump()
+    original_steps = action.rollback_steps
+
+    if reversibility in (allowed_with_rollback if has_rollback else allowed):
+        validate_action_safety(action)
+    else:
+        with pytest.raises(ValueError, match=action.id):
+            validate_action_safety(action)
+
+    assert action.model_dump() == original
+    assert action.rollback_steps is original_steps
+
+
+@pytest.mark.parametrize("effort", list(EstimatedEffort))
+def test_validate_action_safety_accepts_read_only_actions_at_any_effort(
+    investigation, effort
+):
+    action = investigation.proposed_actions[0]
+    action.estimated_effort = effort
+
+    validate_action_safety(action)
+
+
+def test_validate_investigation_checks_safety_of_every_action(
+    investigation, evidence_sources, monkeypatch
+):
+    first = investigation.proposed_actions[0]
+    second = first.model_copy(update={"id": "ACT-002"}, deep=True)
+    investigation.proposed_actions.append(second)
+    safety_validator = Mock(wraps=validate_action_safety)
+    monkeypatch.setattr(
+        investigation_validator, "validate_action_safety", safety_validator
+    )
+
+    validate_investigation(investigation, evidence_sources)
+
+    assert safety_validator.call_args_list == [call(first), call(second)]
+
+
+@pytest.mark.parametrize("index", [0, 1], ids=["first", "subsequent"])
+def test_validate_investigation_rejects_unsafe_actions(
+    investigation, evidence_sources, index
+):
+    first = investigation.proposed_actions[0]
+    investigation.proposed_actions.append(
+        first.model_copy(update={"id": "ACT-002"}, deep=True)
+    )
+    action = investigation.proposed_actions[index]
+    action.reversibility = Reversibility.REVERSIBLE
+
+    with pytest.raises(ValueError, match=action.id):
+        validate_investigation(investigation, evidence_sources)
+
+
+def test_validate_investigation_checks_hypothesis_references_before_action_safety(
+    investigation, evidence_sources
+):
+    action = investigation.proposed_actions[0]
+    action.hypothesis_ids = ["HYP-999"]
+    action.reversibility = Reversibility.REVERSIBLE
+
+    with pytest.raises(ValueError, match=r"^Invalid reference ID: HYP-999$"):
+        validate_investigation(investigation, evidence_sources)

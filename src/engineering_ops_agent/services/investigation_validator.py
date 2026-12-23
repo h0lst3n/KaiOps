@@ -3,9 +3,12 @@ from collections.abc import Iterable
 from engineering_ops_agent.schemas import (
     EvidenceReference,
     EvidenceSource,
+    ExecutionMode,
     Hypothesis,
     HypothesisConfidence,
     InvestigationResult,
+    ProposedAction,
+    Reversibility,
 )
 
 
@@ -81,6 +84,34 @@ def validate_hypothesis_evidence(
         )
 
 
+def validate_action_safety(action: ProposedAction) -> None:
+    allowed_reversibility: dict[ExecutionMode, set[Reversibility]] = {
+        ExecutionMode.READ_ONLY: {
+            Reversibility.NOT_APPLICABLE,
+        },
+        ExecutionMode.STATE_CHANGING: {
+            Reversibility.REVERSIBLE,
+            Reversibility.IRREVERSIBLE,
+            Reversibility.UNKNOWN,
+        },
+        ExecutionMode.UNKNOWN: {
+            Reversibility.UNKNOWN,
+        },
+    }
+
+    if action.reversibility not in allowed_reversibility[action.execution_mode]:
+        raise ValueError(f"Invalid reversibility for action: {action.id}")
+
+    if (
+        action.reversibility
+        in (Reversibility.NOT_APPLICABLE, Reversibility.IRREVERSIBLE)
+        and action.rollback_steps
+    ):
+        raise ValueError(
+            f"Action should not contain rollback steps. Action ID: {action.id}"
+        )
+
+
 def validate_investigation(
     investigation: InvestigationResult,
     evidence_sources: list[EvidenceSource],
@@ -103,3 +134,4 @@ def validate_investigation(
 
     for action in investigation.proposed_actions:
         validate_references(action.hypothesis_ids, valid_hypothesis_ids)
+        validate_action_safety(action)

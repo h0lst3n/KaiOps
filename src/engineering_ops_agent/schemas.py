@@ -47,6 +47,26 @@ class ActionPriority(StrEnum):
     PLANNED = "planned"
 
 
+class ExecutionMode(StrEnum):
+    READ_ONLY = "read_only"
+    STATE_CHANGING = "state_changing"
+    UNKNOWN = "unknown"
+
+
+class Reversibility(StrEnum):
+    REVERSIBLE = "reversible"
+    IRREVERSIBLE = "irreversible"
+    NOT_APPLICABLE = "not_applicable"
+    UNKNOWN = "unknown"
+
+
+class EstimatedEffort(StrEnum):
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+    UNKNOWN = "unknown"
+
+
 class TimelineEntry(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -113,6 +133,11 @@ class ProposedAction(BaseModel):
     priority_rationale: NonBlankString
     inaction_risks: list[NonBlankString]
     missing_context: list[NonBlankString]
+    execution_mode: ExecutionMode
+    reversibility: Reversibility
+    rollback_steps: list[NonBlankString]
+    estimated_effort: EstimatedEffort
+    effort_rationale: NonBlankString
 
 
 class InvestigationResult(BaseModel):

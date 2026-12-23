@@ -141,7 +141,12 @@ The `IncidentResponse` contains the investigation and the source records it can 
         "priority": "immediate",
         "priority_rationale": "Review pool utilization during triage to inform stabilization decisions.",
         "inaction_risks": ["If saturation persists, its contribution to checkout errors may go undetected."],
-        "missing_context": ["Connection pool utilization during the incident."]
+        "missing_context": ["Connection pool utilization during the incident."],
+        "execution_mode": "read_only",
+        "reversibility": "not_applicable",
+        "rollback_steps": [],
+        "estimated_effort": "low",
+        "effort_rationale": "The review uses existing monitoring data and requires read access."
       }
     ],
     "limitations": ["The input contains two log entries and no aggregate metrics."]
@@ -172,6 +177,8 @@ The tests mock external SDK interactions and require no OpenAI credentials. GitH
 In the [E05 benchmark](evaluations/README.md#baseline-e05), all five responses passed polarity validation. Applying the same check retrospectively to the E04 GPT-6 Luna `low` responses gave four passes. The E05 qualitative score was 138/150, compared with 141/150 for E04 `low`. The comparison used one execution per case and a non-blinded, AI-assisted review.
 
 ## Current limitations and security
+
+The E08 response contract adds five required fields to `ProposedAction`: `execution_mode`, `reversibility`, `rollback_steps`, `estimated_effort`, and `effort_rationale`. Clients should update their models for this breaking change. Deterministic validation checks whether the declared execution mode and reversibility are compatible and whether rollback steps are allowed. A failed safety check returns HTTP 502 with `LLM_INVALID_RESPONSE`. Estimated effort is qualitative and carries no time estimate. Human operators assess whether the classification and rollback plan fit the incident and retain authority over execution. See the [E08 benchmark](evaluations/README.md#baseline-e08).
 
 The E07 response contract requires `priority_rationale`, `inaction_risks`, and `missing_context` on every proposed action. The two lists may be empty when appropriate. Priority and risk depend on incident context. E07 adds schema constraints for the new fields and leaves judgments about appropriate priority to human operators. It adds no deterministic priority validator. See the [E07 benchmark](evaluations/README.md#baseline-e07).
 

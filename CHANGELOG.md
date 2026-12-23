@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Breaking API change.** Proposed actions now require `execution_mode`, `reversibility`, `rollback_steps`, `estimated_effort`, and `effort_rationale`. Deterministic validation checks execution mode, reversibility, and rollback consistency. Effort remains a qualitative assessment, and human operators retain execution authority.
+- Recorded E08 at 136/150 versus 140/150 for E07. The [E08 benchmark](evaluations/README.md#baseline-e08) documents observed safety coverage, reviewer findings, and E12 follow-up.
+
 - **Breaking API change.** Proposed actions now require a non-blank `priority_rationale` and two lists, `inaction_risks` and `missing_context`. Both lists may be empty and accept only non-blank strings. Priority and risk remain context-dependent assessments for human review.
 - Recorded E07 at 140/150 versus 142/150 for E06. The [E07 benchmark](evaluations/README.md#baseline-e07) records action distributions, review findings, and E12 follow-up.
 

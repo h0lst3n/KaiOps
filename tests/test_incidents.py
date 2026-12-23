@@ -72,6 +72,11 @@ LLM_INVESTIGATION = {
             "priority_rationale": "Metrics can clarify the cause of the incident.",
             "inaction_risks": ["The cause may remain unknown."],
             "missing_context": ["Metrics from before the incident."],
+            "execution_mode": "read_only",
+            "reversibility": "not_applicable",
+            "rollback_steps": [],
+            "estimated_effort": "low",
+            "effort_rationale": "Review existing metrics without changing configuration.",
         },
     ],
     "limitations": ["Only request logs were supplied."],
@@ -93,6 +98,15 @@ LLM_INVESTIGATION_WITH_CONFIDENCE_CONFLICT = {
             "confidence": "high",
             "supporting_evidence_ids": [],
         }
+    ],
+}
+LLM_INVESTIGATION_WITH_UNSAFE_ACTION = {
+    **LLM_INVESTIGATION,
+    "proposed_actions": [
+        {
+            **LLM_INVESTIGATION["proposed_actions"][0],
+            "rollback_steps": ["Restore the previous configuration."],
+        },
     ],
 }
 EXPECTED_SOURCES = [
@@ -383,6 +397,7 @@ def test_analyze_with_llm_provider(
         ),
         json.dumps(LLM_INVESTIGATION_WITH_POLARITY_CONFLICT),
         json.dumps(LLM_INVESTIGATION_WITH_CONFIDENCE_CONFLICT),
+        json.dumps(LLM_INVESTIGATION_WITH_UNSAFE_ACTION),
     ],
     ids=[
         "malformed-json",
@@ -393,6 +408,7 @@ def test_analyze_with_llm_provider(
         "invalid-excerpt",
         "evidence-polarity-conflict",
         "evidence-confidence-conflict",
+        "unsafe-action",
     ],
 )
 def test_analyze_incident_rejects_invalid_llm_response(
@@ -425,6 +441,7 @@ def test_analyze_incident_rejects_invalid_llm_response(
     assert "LOG-001" not in response.text
     assert "HYP-001" not in response.text
     assert "EVID-001" not in response.text
+    assert "ACT-001" not in response.text
     llm_provider_mock.generate.assert_awaited_once()
 
 
@@ -819,3 +836,63 @@ def test_incident_openapi_requires_new_proposed_action_fields(client: TestClient
     assert {"priority_rationale", "inaction_risks", "missing_context"} <= set(
         components["ProposedAction"]["required"]
     )
+
+
+@pytest.mark.parametrize("schema_kind", ["openapi", "structured-output"])
+def test_proposed_action_safety_schema(client: TestClient, schema_kind):
+    if schema_kind == "openapi":
+        response = client.get("/openapi.json")
+        assert response.status_code == 200
+        definitions = response.json()["components"]["schemas"]
+        prefix = "#/components/schemas/"
+    else:
+        definitions = InvestigationResult.model_json_schema()["$defs"]
+        prefix = "#/$defs/"
+
+    schema = definitions["ProposedAction"]
+    assert {
+        "execution_mode",
+        "reversibility",
+        "rollback_steps",
+        "estimated_effort",
+        "effort_rationale",
+    } <= set(schema["required"])
+    properties = schema["properties"]
+    for field, enum_name, values in [
+        ("execution_mode", "ExecutionMode", {"read_only", "state_changing", "unknown"}),
+        (
+            "reversibility",
+            "Reversibility",
+            {"reversible", "irreversible", "not_applicable", "unknown"},
+        ),
+        ("estimated_effort", "EstimatedEffort", {"high", "medium", "low", "unknown"}),
+    ]:
+        assert properties[field]["$ref"] == f"{prefix}{enum_name}"
+        assert definitions[enum_name]["type"] == "string"
+        assert set(definitions[enum_name]["enum"]) == values
+    assert properties["effort_rationale"]["pattern"] == r"\S"
+    assert properties["rollback_steps"]["items"]["pattern"] == r"\S"
+
+
+@pytest.mark.asyncio
+async def test_incident_service_chains_action_safety_error(
+    llm_provider_mock: AsyncMock,
+):
+    llm_text = json.dumps(LLM_INVESTIGATION_WITH_UNSAFE_ACTION)
+    InvestigationResult.model_validate_json(llm_text)
+    llm_provider_mock.generate.return_value = LLMResponse(
+        text=llm_text, provider="openai", model="open-ai-test-model"
+    )
+    incident = IncidentRequest(
+        service=SERVICE_NAME, environment=ENV_NAME, logs=LOGS_MOCK
+    )
+
+    with pytest.raises(LLMInvalidResponseError) as error:
+        await IncidentService(llm_provider_mock).analyze(incident)
+
+    cause = error.value.__cause__
+    assert type(cause) is ValueError
+    assert cause is error.value.__context__
+    assert "rollback steps" in str(cause)
+    assert "ACT-001" in str(cause)
+    llm_provider_mock.generate.assert_awaited_once()

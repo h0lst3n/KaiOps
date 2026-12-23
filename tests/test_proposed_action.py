@@ -19,6 +19,11 @@ VALID_ACTION = {
     "priority_rationale": "Metrics can clarify the cause of the incident.",
     "inaction_risks": ["The cause may remain unknown."],
     "missing_context": ["Metrics from before the incident."],
+    "execution_mode": "read_only",
+    "reversibility": "not_applicable",
+    "rollback_steps": [],
+    "estimated_effort": "low",
+    "effort_rationale": "Review existing metrics without changing configuration.",
 }
 
 
@@ -133,6 +138,11 @@ def test_proposed_action_rejects_invalid_fields(field, value, location, error_ty
         "priority_rationale",
         "inaction_risks",
         "missing_context",
+        "execution_mode",
+        "reversibility",
+        "rollback_steps",
+        "estimated_effort",
+        "effort_rationale",
     ],
 )
 def test_proposed_action_requires_all_fields(field: str):
@@ -153,6 +163,11 @@ def test_proposed_action_requires_all_fields(field: str):
         ("priority_rationale", "string_type"),
         ("inaction_risks", "list_type"),
         ("missing_context", "list_type"),
+        ("execution_mode", "enum"),
+        ("reversibility", "enum"),
+        ("rollback_steps", "list_type"),
+        ("estimated_effort", "enum"),
+        ("effort_rationale", "string_type"),
     ],
 )
 def test_proposed_action_rejects_null_new_fields(field, error_type):
@@ -165,16 +180,19 @@ def test_proposed_action_rejects_null_new_fields(field, error_type):
 
 
 @pytest.mark.parametrize("value", ["", " \t\n\u00a0"])
-def test_proposed_action_rejects_blank_priority_rationale(value):
+@pytest.mark.parametrize("field", ["priority_rationale", "effort_rationale"])
+def test_proposed_action_rejects_blank_rationale(value, field):
     with pytest.raises(ValidationError) as exc_info:
-        ProposedAction.model_validate({**VALID_ACTION, "priority_rationale": value})
+        ProposedAction.model_validate({**VALID_ACTION, field: value})
 
     (error,) = exc_info.value.errors()
-    assert error["loc"] == ("priority_rationale",)
+    assert error["loc"] == (field,)
     assert error["type"] == "string_pattern_mismatch"
 
 
-@pytest.mark.parametrize("field", ["inaction_risks", "missing_context"])
+@pytest.mark.parametrize(
+    "field", ["inaction_risks", "missing_context", "rollback_steps"]
+)
 @pytest.mark.parametrize(
     ("value", "error_type"),
     [
@@ -199,6 +217,11 @@ def test_proposed_action_round_trips_new_fields_without_altering_text():
         "priority_rationale": "  Verify impact.\n\tMetrics indisponibles.  ",
         "inaction_risks": ["  Delayed recovery  ", "\tRepeated  failures\n"],
         "missing_context": ["  Métriques  ", "\tTraffic\nby region "],
+        "execution_mode": "state_changing",
+        "reversibility": "reversible",
+        "estimated_effort": "medium",
+        "rollback_steps": ["  Restore the previous configuration.\n"],
+        "effort_rationale": "  Verify état.\n\tAllow time for review.  ",
     }
 
     action = ProposedAction.model_validate(payload)
@@ -207,3 +230,37 @@ def test_proposed_action_round_trips_new_fields_without_altering_text():
     assert action.model_dump(mode="json") == payload
     assert json.loads(serialized) == payload
     assert ProposedAction.model_validate_json(serialized) == action
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("execution_mode", "read_only"),
+        ("execution_mode", "state_changing"),
+        ("execution_mode", "unknown"),
+        ("reversibility", "reversible"),
+        ("reversibility", "irreversible"),
+        ("reversibility", "not_applicable"),
+        ("reversibility", "unknown"),
+        ("estimated_effort", "high"),
+        ("estimated_effort", "medium"),
+        ("estimated_effort", "low"),
+        ("estimated_effort", "unknown"),
+    ],
+)
+def test_proposed_action_accepts_safety_enum_values(field, value):
+    action = ProposedAction.model_validate({**VALID_ACTION, field: value})
+
+    assert action.model_dump(mode="json")[field] == value
+
+
+@pytest.mark.parametrize(
+    "field", ["execution_mode", "reversibility", "estimated_effort"]
+)
+def test_proposed_action_rejects_unsupported_safety_enum_values(field):
+    with pytest.raises(ValidationError) as exc_info:
+        ProposedAction.model_validate({**VALID_ACTION, field: "unsupported"})
+
+    (error,) = exc_info.value.errors()
+    assert error["loc"] == (field,)
+    assert error["type"] == "enum"

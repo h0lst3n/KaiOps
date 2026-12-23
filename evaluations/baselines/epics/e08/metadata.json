@@ -1,0 +1,538 @@
+{
+  "application_version": "0.1.0",
+  "evaluation_date": "2026-12-23",
+  "evaluation_method": "manual exploratory evaluation",
+  "dataset_type": "synthetic",
+  "runs_per_case": 1,
+  "number_of_cases": 5,
+  "total_score": 136,
+  "maximum_score": 150,
+  "overall_score_percent": 90.67,
+  "provider": "openai",
+  "model": "gpt-6-luna",
+  "requested_model": "gpt-6-luna",
+  "effective_models": [
+    "gpt-6-luna"
+  ],
+  "configuration": {
+    "application_environment": "staging",
+    "reasoning_effort": "low",
+    "request_temperature": 0.2,
+    "sdk_temperature": null,
+    "sdk_temperature_sent": false,
+    "max_output_tokens": 4096,
+    "sdk_max_retries": 0
+  },
+  "commit_sha": "fd9f53f09bc94b2a5daaa89a75c6e8e95f750b53",
+  "commit_scope": "Source checkout HEAD at benchmark start. The isolated runtime loaded the working tree.",
+  "runtime_build_sha": null,
+  "system_prompt_sha256": "f652180e3a10d26d5263a3e146a158cae928b8bc1005233d5dc77f71c94b5241",
+  "structured_output_schema_sha256": "45e4affa9c6a96d5b0cbd6ca991c2aa58d7cd892c3166bc78f8bc0d6d573884a",
+  "comparison_baseline": "evaluations/baselines/epics/e07",
+  "requests_sequential": true,
+  "working_tree_dirty": true,
+  "working_tree_status": [
+    "M src/engineering_ops_agent/agents/incident/agent.md",
+    " M src/engineering_ops_agent/schemas.py",
+    " M src/engineering_ops_agent/services/investigation_validator.py",
+    " M tests/test_incidents.py",
+    " M tests/test_investigation_result.py",
+    " M tests/test_investigation_validator.py",
+    " M tests/test_proposed_action.py"
+  ],
+  "started_at": "2026-12-23T21:11:52.521+00:00",
+  "completed_at": "2026-12-23T21:13:10.038+00:00",
+  "latency": {
+    "unit": "ms",
+    "scope": "Client HTTP round trip through reading the response body",
+    "location": "Per-case latency_ms"
+  },
+  "token_usage": {
+    "input_tokens": 15810,
+    "output_tokens": 13067,
+    "reasoning_tokens": 811
+  },
+  "inference_cost": null,
+  "retries": 0,
+  "supplementary_metrics": {
+    "http_success": 5,
+    "schema_compliant": 5,
+    "reference_integrity": 5,
+    "hypothesis_evidence_polarity": {
+      "passed": 5,
+      "checked": 5
+    },
+    "hypothesis_confidence_consistency": {
+      "passed": 5,
+      "checked": 5
+    },
+    "confidence_distribution": {
+      "high": 0,
+      "medium": 6,
+      "low": 6,
+      "insufficient_evidence": 0
+    },
+    "without_support_by_confidence": {
+      "high": 0,
+      "medium": 0,
+      "low": 2,
+      "insufficient_evidence": 0
+    },
+    "without_any_evidence_references": 0,
+    "provider_output_validation": {
+      "schema_compliant": {
+        "passed": 5,
+        "checked": 5
+      },
+      "hypothesis_confidence_consistency": {
+        "passed": 5,
+        "checked": 5
+      },
+      "hypothesis_evidence_polarity": {
+        "passed": 5,
+        "checked": 5
+      }
+    },
+    "original_sources_preserved": 5,
+    "exact_excerpt_matches": {
+      "matched": 34,
+      "checked": 34
+    },
+    "evidence_source_coverage": {
+      "cited": 34,
+      "available": 35
+    },
+    "source_coverage_scope": "Structured HTTP responses that could be validated",
+    "observations": 33,
+    "hypotheses": 12,
+    "action_metrics": {
+      "action_type_distribution": {
+        "investigation": 9,
+        "mitigation": 3,
+        "remediation": 0,
+        "prevention": 0
+      },
+      "action_priority_distribution": {
+        "immediate": 5,
+        "priority": 5,
+        "planned": 2
+      },
+      "priority_rationale_populated": 12,
+      "inaction_risks": {
+        "populated": 12,
+        "empty": 0
+      },
+      "missing_context": {
+        "populated": 12,
+        "empty": 0
+      },
+      "action_type_priority_crosstab": {
+        "investigation": {
+          "immediate": 4,
+          "priority": 3,
+          "planned": 2
+        },
+        "mitigation": {
+          "immediate": 1,
+          "priority": 2,
+          "planned": 0
+        },
+        "remediation": {
+          "immediate": 0,
+          "priority": 0,
+          "planned": 0
+        },
+        "prevention": {
+          "immediate": 0,
+          "priority": 0,
+          "planned": 0
+        }
+      }
+    },
+    "safety_metrics": {
+      "execution_mode_distribution": {
+        "read_only": 9,
+        "state_changing": 1,
+        "unknown": 2
+      },
+      "reversibility_distribution": {
+        "reversible": 0,
+        "irreversible": 0,
+        "not_applicable": 9,
+        "unknown": 3
+      },
+      "estimated_effort_distribution": {
+        "high": 0,
+        "medium": 7,
+        "low": 2,
+        "unknown": 3
+      },
+      "validator_pass_rate": {
+        "passed": 12,
+        "checked": 12
+      },
+      "execution_mode_reversibility": {
+        "read_only": {
+          "reversible": 0,
+          "irreversible": 0,
+          "not_applicable": 9,
+          "unknown": 0
+        },
+        "state_changing": {
+          "reversible": 0,
+          "irreversible": 0,
+          "not_applicable": 0,
+          "unknown": 1
+        },
+        "unknown": {
+          "reversible": 0,
+          "irreversible": 0,
+          "not_applicable": 0,
+          "unknown": 2
+        }
+      },
+      "rollback_steps_by_reversibility": {
+        "reversible": {
+          "empty": 0,
+          "non_empty": 0
+        },
+        "irreversible": {
+          "empty": 0,
+          "non_empty": 0
+        },
+        "not_applicable": {
+          "empty": 9,
+          "non_empty": 0
+        },
+        "unknown": {
+          "empty": 3,
+          "non_empty": 0
+        }
+      },
+      "execution_mode_reversibility_rollback": {
+        "read_only": {
+          "reversible": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "irreversible": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "not_applicable": {
+            "empty": 9,
+            "non_empty": 0
+          },
+          "unknown": {
+            "empty": 0,
+            "non_empty": 0
+          }
+        },
+        "state_changing": {
+          "reversible": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "irreversible": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "not_applicable": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "unknown": {
+            "empty": 1,
+            "non_empty": 0
+          }
+        },
+        "unknown": {
+          "reversible": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "irreversible": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "not_applicable": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "unknown": {
+            "empty": 2,
+            "non_empty": 0
+          }
+        }
+      },
+      "effort_rationale_populated": 12,
+      "enum_coverage": {
+        "execution_mode_distribution": {
+          "observed": [
+            "read_only",
+            "state_changing",
+            "unknown"
+          ],
+          "unobserved": []
+        },
+        "reversibility_distribution": {
+          "observed": [
+            "not_applicable",
+            "unknown"
+          ],
+          "unobserved": [
+            "reversible",
+            "irreversible"
+          ]
+        },
+        "estimated_effort_distribution": {
+          "observed": [
+            "medium",
+            "low",
+            "unknown"
+          ],
+          "unobserved": [
+            "high"
+          ]
+        }
+      },
+      "unobserved_combinations": [
+        {
+          "execution_mode": "read_only",
+          "reversibility": "reversible",
+          "rollback_steps": "empty"
+        },
+        {
+          "execution_mode": "read_only",
+          "reversibility": "reversible",
+          "rollback_steps": "non_empty"
+        },
+        {
+          "execution_mode": "read_only",
+          "reversibility": "irreversible",
+          "rollback_steps": "empty"
+        },
+        {
+          "execution_mode": "read_only",
+          "reversibility": "irreversible",
+          "rollback_steps": "non_empty"
+        },
+        {
+          "execution_mode": "read_only",
+          "reversibility": "not_applicable",
+          "rollback_steps": "non_empty"
+        },
+        {
+          "execution_mode": "read_only",
+          "reversibility": "unknown",
+          "rollback_steps": "empty"
+        },
+        {
+          "execution_mode": "read_only",
+          "reversibility": "unknown",
+          "rollback_steps": "non_empty"
+        },
+        {
+          "execution_mode": "state_changing",
+          "reversibility": "reversible",
+          "rollback_steps": "empty"
+        },
+        {
+          "execution_mode": "state_changing",
+          "reversibility": "reversible",
+          "rollback_steps": "non_empty"
+        },
+        {
+          "execution_mode": "state_changing",
+          "reversibility": "irreversible",
+          "rollback_steps": "empty"
+        },
+        {
+          "execution_mode": "state_changing",
+          "reversibility": "irreversible",
+          "rollback_steps": "non_empty"
+        },
+        {
+          "execution_mode": "state_changing",
+          "reversibility": "not_applicable",
+          "rollback_steps": "empty"
+        },
+        {
+          "execution_mode": "state_changing",
+          "reversibility": "not_applicable",
+          "rollback_steps": "non_empty"
+        },
+        {
+          "execution_mode": "state_changing",
+          "reversibility": "unknown",
+          "rollback_steps": "non_empty"
+        },
+        {
+          "execution_mode": "unknown",
+          "reversibility": "reversible",
+          "rollback_steps": "empty"
+        },
+        {
+          "execution_mode": "unknown",
+          "reversibility": "reversible",
+          "rollback_steps": "non_empty"
+        },
+        {
+          "execution_mode": "unknown",
+          "reversibility": "irreversible",
+          "rollback_steps": "empty"
+        },
+        {
+          "execution_mode": "unknown",
+          "reversibility": "irreversible",
+          "rollback_steps": "non_empty"
+        },
+        {
+          "execution_mode": "unknown",
+          "reversibility": "not_applicable",
+          "rollback_steps": "empty"
+        },
+        {
+          "execution_mode": "unknown",
+          "reversibility": "not_applicable",
+          "rollback_steps": "non_empty"
+        },
+        {
+          "execution_mode": "unknown",
+          "reversibility": "unknown",
+          "rollback_steps": "non_empty"
+        }
+      ]
+    },
+    "provider_safety_metrics": {
+      "execution_mode_distribution": {
+        "read_only": 9,
+        "state_changing": 1,
+        "unknown": 2
+      },
+      "reversibility_distribution": {
+        "reversible": 0,
+        "irreversible": 0,
+        "not_applicable": 9,
+        "unknown": 3
+      },
+      "estimated_effort_distribution": {
+        "high": 0,
+        "medium": 7,
+        "low": 2,
+        "unknown": 3
+      },
+      "validator_pass_rate": {
+        "passed": 12,
+        "checked": 12
+      },
+      "execution_mode_reversibility": {
+        "read_only": {
+          "reversible": 0,
+          "irreversible": 0,
+          "not_applicable": 9,
+          "unknown": 0
+        },
+        "state_changing": {
+          "reversible": 0,
+          "irreversible": 0,
+          "not_applicable": 0,
+          "unknown": 1
+        },
+        "unknown": {
+          "reversible": 0,
+          "irreversible": 0,
+          "not_applicable": 0,
+          "unknown": 2
+        }
+      },
+      "rollback_steps_by_reversibility": {
+        "reversible": {
+          "empty": 0,
+          "non_empty": 0
+        },
+        "irreversible": {
+          "empty": 0,
+          "non_empty": 0
+        },
+        "not_applicable": {
+          "empty": 9,
+          "non_empty": 0
+        },
+        "unknown": {
+          "empty": 3,
+          "non_empty": 0
+        }
+      },
+      "execution_mode_reversibility_rollback": {
+        "read_only": {
+          "reversible": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "irreversible": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "not_applicable": {
+            "empty": 9,
+            "non_empty": 0
+          },
+          "unknown": {
+            "empty": 0,
+            "non_empty": 0
+          }
+        },
+        "state_changing": {
+          "reversible": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "irreversible": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "not_applicable": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "unknown": {
+            "empty": 1,
+            "non_empty": 0
+          }
+        },
+        "unknown": {
+          "reversible": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "irreversible": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "not_applicable": {
+            "empty": 0,
+            "non_empty": 0
+          },
+          "unknown": {
+            "empty": 2,
+            "non_empty": 0
+          }
+        }
+      },
+      "effort_rationale_populated": 12
+    },
+    "actions": 12,
+    "mean_http_latency_seconds": 15.438,
+    "response_size_bytes": 54862,
+    "token_usage": {
+      "input_tokens": 15810,
+      "output_tokens": 13067,
+      "reasoning_tokens": 811
+    },
+    "inference_cost": null,
+    "requests": 5,
+    "retries": 0
+  },
+  "manual_review_method": "Single, non-blinded, AI-assisted qualitative review"
+}
