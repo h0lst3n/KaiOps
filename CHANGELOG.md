@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added a configurable output budget (`LLM_MAX_OUTPUT_TOKENS`, default 4096), OpenAI SDK transport timeout (`OPENAI_TIMEOUT_SECONDS`, default 60), and retry limit (`OPENAI_MAX_RETRIES`, default 0).
+- Added a provider-independent asynchronous deadline (`LLM_DEADLINE_SECONDS`, default 90) around generation. Deadline expiry cancels the local operation, and remote inference may continue. Both SDK timeouts and deadline expiry use the existing HTTP 504 `LLM_TIMEOUT` contract.
+- All 631 regression tests passed. The [E11 benchmark](evaluations/README.md#baseline-e11) recorded 139/150 with no timeouts across five cases.
+
 - Added deterministic DLP checks for private-key markers, Bearer headers, and recognized credential assignments. The service checks incident input and final user and system prompts before calling the provider, then checks raw output and the decoded response payload. Matches block input with HTTP 422 or output with HTTP 502 without returning matched values.
 - Recorded E10 at 133/150 versus 134/150 for E09. All 11 separate DLP scenarios passed over local HTTP with a mocked provider. See the [E10 evaluation](evaluations/README.md#baseline-e10) for scope and limitations.
 

@@ -1,3 +1,4 @@
+import asyncio
 from typing import Annotated
 
 from fastapi import Depends
@@ -7,9 +8,13 @@ from engineering_ops_agent.agents.incident.prompt import (
     build_incident_prompt,
     load_system_prompt,
 )
+from engineering_ops_agent.config import Settings, get_settings
 from engineering_ops_agent.exceptions import SensitiveDataDetectedError
 from engineering_ops_agent.llm.dependencies import get_llm_provider
-from engineering_ops_agent.llm.exceptions import LLMInvalidResponseError
+from engineering_ops_agent.llm.exceptions import (
+    LLMInvalidResponseError,
+    LLMTimeoutError,
+)
 from engineering_ops_agent.llm.protocols import LLMProvider
 from engineering_ops_agent.llm.schemas import LLMRequest
 from engineering_ops_agent.schemas import (
@@ -30,14 +35,15 @@ from engineering_ops_agent.services.timeline_service import (
     sort_timeline_by_time_of_day,
 )
 
-MAX_OUTPUT_TOKENS = 4096
-
 
 class IncidentService:
     def __init__(
-        self, llm_provider: Annotated[LLMProvider, Depends(get_llm_provider)]
+        self,
+        llm_provider: Annotated[LLMProvider, Depends(get_llm_provider)],
+        settings: Annotated[Settings, Depends(get_settings)],
     ) -> None:
         self._llm_provider = llm_provider
+        self._settings = settings
 
     def _validate_incident_content(self, incident: IncidentRequest) -> None:
         for content in [incident.service, incident.description, *incident.logs]:
@@ -54,14 +60,18 @@ class IncidentService:
         llm_request = LLMRequest(
             prompt=build_incident_prompt(incident, evidence_sources, timeline),
             system_prompt=load_system_prompt(),
-            max_tokens=MAX_OUTPUT_TOKENS,
+            max_tokens=self._settings.llm_max_output_tokens,
             output_schema=InvestigationResult.model_json_schema(),
         )
 
         validate_sensitive_data(llm_request.prompt)
         validate_sensitive_data(llm_request.system_prompt or "")
 
-        llm_response = await self._llm_provider.generate(llm_request)
+        try:
+            async with asyncio.timeout(self._settings.llm_deadline_seconds):
+                llm_response = await self._llm_provider.generate(llm_request)
+        except TimeoutError as error:
+            raise LLMTimeoutError("LLM execution deadline exceeded") from error
 
         try:
             validate_sensitive_data(llm_response.text)
@@ -79,7 +89,11 @@ class IncidentService:
 
             validate_sensitive_payload(incident_response.model_dump(mode="json"))
 
-        except (ValidationError, ValueError, SensitiveDataDetectedError) as error:
+        except (
+            ValidationError,
+            ValueError,
+            SensitiveDataDetectedError,
+        ) as error:
             raise LLMInvalidResponseError("Invalid LLM Response") from error
 
         return incident_response

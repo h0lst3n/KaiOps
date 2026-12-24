@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from engineering_ops_agent.schemas import Environment
@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr | None = None
     openai_model: str = "gpt-6-luna"
     openai_reasoning_effort: ReasoningEffort | None = "low"
+    openai_timeout_seconds: int = Field(default=60, gt=0)
+    openai_max_retries: int = Field(default=0, ge=0)
+    llm_max_output_tokens: int = Field(default=4096, gt=0)
+    llm_deadline_seconds: int = Field(default=90, gt=0)
 
     model_config = SettingsConfigDict(
         env_file=BASE_DIR / ".env", env_file_encoding="utf-8"

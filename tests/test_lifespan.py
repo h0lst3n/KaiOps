@@ -56,7 +56,9 @@ def test_lifespan_reuses_provider_and_closes_sdk_client(
             assert response.status_code == 200, response.text
             assert app.state.llm_provider is llm_provider_mock
 
-        sdk_client_factory.assert_called_once_with(api_key="test-key")
+        sdk_client_factory.assert_called_once_with(
+            api_key="test-key", timeout=17, max_retries=2
+        )
         provider_factory.assert_called_once_with(
             client=sdk_client, model=model, reasoning_effort=reasoning_effort
         )
@@ -78,7 +80,9 @@ def test_lifespan_closes_sdk_client_if_provider_initialization_fails(
         pytest.fail("Startup unexpectedly succeeded")
 
     assert exc_info.value is error
-    sdk_client_factory.assert_called_once_with(api_key="test-key")
+    sdk_client_factory.assert_called_once_with(
+        api_key="test-key", timeout=17, max_retries=2
+    )
     provider_factory.assert_called_once_with(
         client=sdk_client, model="test-model", reasoning_effort=None
     )

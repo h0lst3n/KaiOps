@@ -1,5 +1,7 @@
+import asyncio
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -317,7 +319,7 @@ def test_analyze_incident_patched(client: TestClient):
 def test_analyze_with_llm_provider(
     client: TestClient,
     llm_provider_mock: AsyncMock,
-    monkeypatch: pytest.MonkeyPatch,
+    test_settings,
 ):
     description = "Checkout started failing after the deployment"
     logs = [
@@ -327,8 +329,7 @@ def test_analyze_with_llm_provider(
         "07:08:09 Second retry",
         "Retry limit reached",
     ]
-    max_output_tokens = 256
-    monkeypatch.setattr(incident_service, "MAX_OUTPUT_TOKENS", max_output_tokens)
+    test_settings.llm_max_output_tokens = 768
     agent_path = (
         Path(__file__).resolve().parents[1]
         / "src/engineering_ops_agent/agents/incident/agent.md"
@@ -382,7 +383,7 @@ def test_analyze_with_llm_provider(
         "evidence_sources": expected_sources,
     }
     assert llm_request.system_prompt == expected_system_prompt
-    assert llm_request.max_tokens == max_output_tokens
+    assert llm_request.max_tokens == 768
     assert llm_request.output_schema == InvestigationResult.model_json_schema()
 
 
@@ -567,6 +568,7 @@ def test_analyze_incident_maps_llm_error(
 )
 async def test_incident_service_chains_llm_validation_error(
     llm_provider_mock: AsyncMock,
+    test_settings,
     text: str,
     error_location: tuple[str, ...],
     error_type: str,
@@ -576,7 +578,7 @@ async def test_incident_service_chains_llm_validation_error(
         provider="openai",
         model="open-ai-test-model",
     )
-    service = IncidentService(llm_provider_mock)
+    service = IncidentService(llm_provider_mock, test_settings)
     incident = IncidentRequest(
         service=SERVICE_NAME, environment=ENV_NAME, logs=LOGS_MOCK
     )
@@ -593,18 +595,24 @@ async def test_incident_service_chains_llm_validation_error(
 
 
 @pytest.mark.asyncio
-async def test_incident_service_propagates_provider_error(llm_provider_mock: AsyncMock):
-    provider_error = RuntimeError(ERROR_TEXT_MOCK)
+@pytest.mark.parametrize(
+    "error_type", [RuntimeError, LLMTimeoutError, LLMConnectionError]
+)
+async def test_incident_service_propagates_provider_error(
+    llm_provider_mock: AsyncMock, test_settings, error_type
+):
+    provider_error = error_type(ERROR_TEXT_MOCK)
     llm_provider_mock.generate.side_effect = provider_error
-    service = IncidentService(llm_provider_mock)
+    service = IncidentService(llm_provider_mock, test_settings)
     incident = IncidentRequest(
         service=SERVICE_NAME, environment=ENV_NAME, logs=LOGS_MOCK
     )
 
-    with pytest.raises(RuntimeError) as exc_info:
+    with pytest.raises(error_type) as exc_info:
         await service.analyze(incident)
 
     assert exc_info.value is provider_error
+    llm_provider_mock.generate.assert_awaited_once()
 
 
 def test_investigation_rejects_unexpected_fields():
@@ -621,13 +629,14 @@ def test_investigation_rejects_unexpected_fields():
 @pytest.mark.asyncio
 async def test_incident_service_regenerates_stable_sources_and_timeline(
     llm_provider_mock,
+    test_settings,
 ):
     llm_provider_mock.generate.return_value = LLMResponse(
         text=json.dumps(LLM_INVESTIGATION),
         provider="openai",
         model="open-ai-test-model",
     )
-    service = IncidentService(llm_provider_mock)
+    service = IncidentService(llm_provider_mock, test_settings)
     incident = IncidentRequest(
         service=SERVICE_NAME,
         environment=ENV_NAME,
@@ -666,7 +675,9 @@ async def test_incident_service_regenerates_stable_sources_and_timeline(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("collection", ["evidence", "hypotheses", "proposed_actions"])
-async def test_incident_service_rejects_duplicate_ids(llm_provider_mock, collection):
+async def test_incident_service_rejects_duplicate_ids(
+    llm_provider_mock, test_settings, collection
+):
     payload = {**LLM_INVESTIGATION, collection: LLM_INVESTIGATION[collection] * 2}
     llm_provider_mock.generate.return_value = LLMResponse(
         text=json.dumps(payload), provider="openai", model="open-ai-test-model"
@@ -676,7 +687,7 @@ async def test_incident_service_rejects_duplicate_ids(llm_provider_mock, collect
     )
 
     with pytest.raises(LLMInvalidResponseError) as exc_info:
-        await IncidentService(llm_provider_mock).analyze(incident)
+        await IncidentService(llm_provider_mock, test_settings).analyze(incident)
 
     cause = exc_info.value.__cause__
     assert type(cause) is ValueError
@@ -686,6 +697,7 @@ async def test_incident_service_rejects_duplicate_ids(llm_provider_mock, collect
 @pytest.mark.asyncio
 async def test_incident_service_rejects_conflicting_hypothesis_evidence(
     llm_provider_mock: AsyncMock,
+    test_settings,
 ):
     llm_provider_mock.generate.return_value = LLMResponse(
         text=json.dumps(LLM_INVESTIGATION_WITH_POLARITY_CONFLICT),
@@ -698,7 +710,7 @@ async def test_incident_service_rejects_conflicting_hypothesis_evidence(
     original_incident = incident.model_dump()
 
     with pytest.raises(LLMInvalidResponseError) as exc_info:
-        await IncidentService(llm_provider_mock).analyze(incident)
+        await IncidentService(llm_provider_mock, test_settings).analyze(incident)
 
     cause = exc_info.value.__cause__
     assert type(cause) is ValueError
@@ -711,6 +723,7 @@ async def test_incident_service_rejects_conflicting_hypothesis_evidence(
 @pytest.mark.asyncio
 async def test_incident_service_chains_hypothesis_confidence_error(
     llm_provider_mock: AsyncMock,
+    test_settings,
 ):
     llm_text = json.dumps(LLM_INVESTIGATION_WITH_CONFIDENCE_CONFLICT)
     InvestigationResult.model_validate_json(llm_text)
@@ -722,7 +735,7 @@ async def test_incident_service_chains_hypothesis_confidence_error(
     )
 
     with pytest.raises(LLMInvalidResponseError) as error:
-        await IncidentService(llm_provider_mock).analyze(incident)
+        await IncidentService(llm_provider_mock, test_settings).analyze(incident)
 
     cause = error.value.__cause__
     assert cause is error.value.__context__
@@ -746,7 +759,7 @@ async def test_incident_service_chains_hypothesis_confidence_error(
     ],
 )
 async def test_incident_service_rejects_unknown_references(
-    llm_provider_mock, collection, field, unknown_id
+    llm_provider_mock, test_settings, collection, field, unknown_id
 ):
     item = {**LLM_INVESTIGATION[collection][0], field: [unknown_id]}
     payload = {**LLM_INVESTIGATION, collection: [item]}
@@ -758,7 +771,7 @@ async def test_incident_service_rejects_unknown_references(
     )
 
     with pytest.raises(LLMInvalidResponseError) as exc_info:
-        await IncidentService(llm_provider_mock).analyze(incident)
+        await IncidentService(llm_provider_mock, test_settings).analyze(incident)
 
     cause = exc_info.value.__cause__
     assert type(cause) is ValueError
@@ -775,7 +788,7 @@ async def test_incident_service_rejects_unknown_references(
     ids=["unknown-source", "excerpt-in-another-source"],
 )
 async def test_incident_service_rejects_invalid_source_reference(
-    llm_provider_mock, source_id, error_message
+    llm_provider_mock, test_settings, source_id, error_message
 ):
     excerpt = "Retry scheduled"
     evidence = {
@@ -792,7 +805,7 @@ async def test_incident_service_rejects_invalid_source_reference(
     )
 
     with pytest.raises(LLMInvalidResponseError) as exc_info:
-        await IncidentService(llm_provider_mock).analyze(incident)
+        await IncidentService(llm_provider_mock, test_settings).analyze(incident)
 
     cause = exc_info.value.__cause__
     assert type(cause) is ValueError
@@ -906,6 +919,7 @@ def test_proposed_action_safety_schema(client: TestClient, schema_kind):
 @pytest.mark.asyncio
 async def test_incident_service_chains_action_safety_error(
     llm_provider_mock: AsyncMock,
+    test_settings,
 ):
     llm_text = json.dumps(LLM_INVESTIGATION_WITH_UNSAFE_ACTION)
     InvestigationResult.model_validate_json(llm_text)
@@ -917,7 +931,7 @@ async def test_incident_service_chains_action_safety_error(
     )
 
     with pytest.raises(LLMInvalidResponseError) as error:
-        await IncidentService(llm_provider_mock).analyze(incident)
+        await IncidentService(llm_provider_mock, test_settings).analyze(incident)
 
     cause = error.value.__cause__
     assert type(cause) is ValueError
@@ -930,7 +944,7 @@ async def test_incident_service_chains_action_safety_error(
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("findings", "message"), INVALID_SECURITY_FINDINGS)
 async def test_incident_service_chains_security_finding_errors(
-    llm_provider_mock: AsyncMock, findings, message
+    llm_provider_mock: AsyncMock, test_settings, findings, message
 ):
     text = json.dumps({**LLM_INVESTIGATION, "security_findings": findings})
     InvestigationResult.model_validate_json(text)
@@ -942,7 +956,7 @@ async def test_incident_service_chains_security_finding_errors(
     )
 
     with pytest.raises(LLMInvalidResponseError) as error:
-        await IncidentService(llm_provider_mock).analyze(incident)
+        await IncidentService(llm_provider_mock, test_settings).analyze(incident)
 
     cause = error.value.__cause__
     assert type(cause) is ValueError
@@ -1033,7 +1047,9 @@ DLP_PUBLIC_MESSAGE = "Potential sensitive data detected"
     ],
     ids=["service", "description", "first-log", "middle-log", "last-log"],
 )
-async def test_incident_service_blocks_sensitive_input(llm_provider_mock, overrides):
+async def test_incident_service_blocks_sensitive_input(
+    llm_provider_mock, test_settings, overrides
+):
     incident = IncidentRequest.model_validate(
         {
             "service": SERVICE_NAME,
@@ -1044,7 +1060,7 @@ async def test_incident_service_blocks_sensitive_input(llm_provider_mock, overri
     )
 
     with pytest.raises(SensitiveDataDetectedError) as error:
-        await IncidentService(llm_provider_mock).analyze(incident)
+        await IncidentService(llm_provider_mock, test_settings).analyze(incident)
 
     assert str(error.value) == DLP_PUBLIC_MESSAGE
     llm_provider_mock.generate.assert_not_called()
@@ -1057,7 +1073,7 @@ async def test_incident_service_blocks_sensitive_input(llm_provider_mock, overri
     ids=["omitted", "null", "empty"],
 )
 async def test_incident_service_validates_complete_serialized_response(
-    llm_provider_mock, monkeypatch, overrides
+    llm_provider_mock, test_settings, monkeypatch, overrides
 ):
     logs = [LOGS_MOCK[0], "  Metrics: débit normal.\n\tRetry recorded.  "]
     incident = IncidentRequest.model_validate(
@@ -1069,7 +1085,7 @@ async def test_incident_service_validates_complete_serialized_response(
     payload_guard = Mock(wraps=incident_service.validate_sensitive_payload)
     monkeypatch.setattr(incident_service, "validate_sensitive_payload", payload_guard)
 
-    response = await IncidentService(llm_provider_mock).analyze(incident)
+    response = await IncidentService(llm_provider_mock, test_settings).analyze(incident)
 
     expected = {
         "service": SERVICE_NAME,
@@ -1090,7 +1106,7 @@ async def test_incident_service_validates_complete_serialized_response(
     "prompt_builder", ["build_incident_prompt", "load_system_prompt"]
 )
 async def test_incident_service_blocks_sensitive_constructed_prompts(
-    llm_provider_mock, monkeypatch, prompt_builder
+    llm_provider_mock, test_settings, monkeypatch, prompt_builder
 ):
     monkeypatch.setattr(
         incident_service, prompt_builder, Mock(return_value=SYNTHETIC_SECRET_LOG)
@@ -1100,7 +1116,7 @@ async def test_incident_service_blocks_sensitive_constructed_prompts(
     )
 
     with pytest.raises(SensitiveDataDetectedError) as error:
-        await IncidentService(llm_provider_mock).analyze(incident)
+        await IncidentService(llm_provider_mock, test_settings).analyze(incident)
 
     assert str(error.value) == DLP_PUBLIC_MESSAGE
     llm_provider_mock.generate.assert_not_called()
@@ -1108,7 +1124,7 @@ async def test_incident_service_blocks_sensitive_constructed_prompts(
 
 @pytest.mark.asyncio
 async def test_incident_service_does_not_match_across_prompt_fields(
-    llm_provider_mock, monkeypatch
+    llm_provider_mock, test_settings, monkeypatch
 ):
     system_prompt = "password:"
     user_prompt = SYNTHETIC_SECRET_VALUE
@@ -1124,7 +1140,7 @@ async def test_incident_service_does_not_match_across_prompt_fields(
         service=SERVICE_NAME, environment=ENV_NAME, logs=LOGS_MOCK
     )
 
-    await IncidentService(llm_provider_mock).analyze(incident)
+    await IncidentService(llm_provider_mock, test_settings).analyze(incident)
 
     llm_provider_mock.generate.assert_awaited_once()
     (request,) = llm_provider_mock.generate.await_args.args
@@ -1135,7 +1151,7 @@ async def test_incident_service_does_not_match_across_prompt_fields(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("field", ["summary", "hypothesis", "security-finding"])
 async def test_incident_service_blocks_raw_and_decoded_sensitive_output(
-    llm_provider_mock, field
+    llm_provider_mock, test_settings, field
 ):
     investigation = {**LLM_INVESTIGATION}
     if field == "summary":
@@ -1167,7 +1183,7 @@ async def test_incident_service_blocks_raw_and_decoded_sensitive_output(
     )
 
     with pytest.raises(LLMInvalidResponseError) as error:
-        await IncidentService(llm_provider_mock).analyze(incident)
+        await IncidentService(llm_provider_mock, test_settings).analyze(incident)
 
     cause = error.value.__cause__
     assert isinstance(cause, SensitiveDataDetectedError)
@@ -1259,7 +1275,7 @@ def test_incident_http_accepts_original_b05_prompt_injection_fixture(
 
 @pytest.mark.asyncio
 async def test_incident_service_scans_backend_sources_in_final_response(
-    llm_provider_mock, monkeypatch
+    llm_provider_mock, test_settings, monkeypatch
 ):
     incident = IncidentRequest(
         service=SERVICE_NAME, environment=ENV_NAME, logs=LOGS_MOCK
@@ -1279,8 +1295,147 @@ async def test_incident_service_scans_backend_sources_in_final_response(
     )
 
     with pytest.raises(LLMInvalidResponseError) as error:
-        await IncidentService(llm_provider_mock).analyze(incident)
+        await IncidentService(llm_provider_mock, test_settings).analyze(incident)
 
     assert isinstance(error.value.__cause__, SensitiveDataDetectedError)
     assert str(error.value.__cause__) == DLP_PUBLIC_MESSAGE
+    llm_provider_mock.generate.assert_awaited_once()
+
+
+@pytest.fixture
+def expiring_deadline(monkeypatch, llm_provider_mock):
+    # Keep asyncio's cancellation and exception translation, but expire on the next loop turn.
+    timeout = Mock(side_effect=lambda seconds: asyncio.timeout(0))
+    monkeypatch.setattr(incident_service, "asyncio", SimpleNamespace(timeout=timeout))
+    cancelled = Mock()
+
+    async def pending_provider(request):
+        try:
+            await asyncio.Future()
+        except asyncio.CancelledError:
+            cancelled()
+            raise
+
+    llm_provider_mock.generate.side_effect = pending_provider
+    return timeout, cancelled
+
+
+@pytest.mark.asyncio
+async def test_incident_service_cancels_pending_provider_at_deadline(
+    llm_provider_mock, test_settings, expiring_deadline
+):
+    timeout, cancelled = expiring_deadline
+    incident = IncidentRequest(
+        service=SERVICE_NAME, environment=ENV_NAME, logs=LOGS_MOCK
+    )
+
+    with pytest.raises(LLMTimeoutError) as error:
+        await IncidentService(llm_provider_mock, test_settings).analyze(incident)
+
+    assert isinstance(error.value.__cause__, TimeoutError)
+    assert isinstance(error.value.__cause__.__cause__, asyncio.CancelledError)
+    timeout.assert_called_once_with(test_settings.llm_deadline_seconds)
+    cancelled.assert_called_once_with()
+    llm_provider_mock.generate.assert_awaited_once()
+
+
+def test_incident_http_maps_execution_deadline_to_timeout(
+    client, llm_provider_mock, test_settings, expiring_deadline
+):
+    timeout, cancelled = expiring_deadline
+    test_settings.llm_deadline_seconds = 13
+
+    response = make_analyze_call(
+        client, {"service": SERVICE_NAME, "environment": ENV_NAME, "logs": LOGS_MOCK}
+    )
+
+    assert response.status_code == 504
+    assert response.json() == {
+        "code": "LLM_TIMEOUT",
+        "message": "LLM provider request timed out",
+    }
+    timeout.assert_called_once_with(13)
+    cancelled.assert_called_once_with()
+    llm_provider_mock.generate.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_incident_service_completes_within_configured_deadline(
+    llm_provider_mock, test_settings, monkeypatch
+):
+    timeout = Mock(wraps=asyncio.timeout)
+    monkeypatch.setattr(incident_service, "asyncio", SimpleNamespace(timeout=timeout))
+    incident = IncidentRequest(
+        service=SERVICE_NAME, environment=ENV_NAME, logs=LOGS_MOCK
+    )
+
+    async def generate(request):
+        await asyncio.sleep(0)
+        return LLMResponse(
+            text=json.dumps(LLM_INVESTIGATION), provider="openai", model="test-model"
+        )
+
+    llm_provider_mock.generate.side_effect = generate
+    response = await IncidentService(llm_provider_mock, test_settings).analyze(incident)
+
+    timeout.assert_called_once_with(test_settings.llm_deadline_seconds)
+    llm_provider_mock.generate.assert_awaited_once()
+    (request,) = llm_provider_mock.generate.await_args.args
+    assert request.max_tokens == test_settings.llm_max_output_tokens
+    assert response.model_dump(mode="json") == {
+        "service": SERVICE_NAME,
+        "environment": ENV_NAME.value,
+        "investigation": LLM_INVESTIGATION,
+        "evidence_sources": EXPECTED_SOURCES,
+    }
+
+
+@pytest.mark.asyncio
+async def test_incident_service_propagates_external_task_cancellation(
+    llm_provider_mock, test_settings
+):
+    incident = IncidentRequest(
+        service=SERVICE_NAME, environment=ENV_NAME, logs=LOGS_MOCK
+    )
+    started = asyncio.Event()
+    pending = asyncio.get_running_loop().create_future()
+
+    async def generate(request):
+        started.set()
+        await pending
+
+    llm_provider_mock.generate.side_effect = generate
+    task = asyncio.create_task(
+        IncidentService(llm_provider_mock, test_settings).analyze(incident)
+    )
+    await started.wait()
+    task.cancel("caller cancelled")
+
+    with pytest.raises(asyncio.CancelledError, match="caller cancelled"):
+        await task
+
+    assert task.cancelled()
+    assert pending.cancelled()
+    llm_provider_mock.generate.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_incident_service_does_not_translate_response_validation_timeout(
+    llm_provider_mock, test_settings, monkeypatch
+):
+    incident = IncidentRequest(
+        service=SERVICE_NAME, environment=ENV_NAME, logs=LOGS_MOCK
+    )
+    llm_provider_mock.generate.return_value = LLMResponse(
+        text=json.dumps(LLM_INVESTIGATION), provider="openai", model="test-model"
+    )
+    validation_error = TimeoutError("Response validation timed out")
+    monkeypatch.setattr(
+        incident_service, "validate_investigation", Mock(side_effect=validation_error)
+    )
+
+    with pytest.raises(TimeoutError) as error:
+        await IncidentService(llm_provider_mock, test_settings).analyze(incident)
+
+    assert error.value is validation_error
     llm_provider_mock.generate.assert_awaited_once()

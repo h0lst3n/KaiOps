@@ -10,7 +10,11 @@ from engineering_ops_agent.llm.providers.openai_provider import OpenAIProvider
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
-    client = AsyncOpenAI(api_key=settings.get_openai_api_key().get_secret_value())
+    client = AsyncOpenAI(
+        api_key=settings.get_openai_api_key().get_secret_value(),
+        timeout=settings.openai_timeout_seconds,
+        max_retries=settings.openai_max_retries,
+    )
 
     try:
         app.state.llm_provider = OpenAIProvider(

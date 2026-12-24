@@ -29,6 +29,55 @@ def test_reasoning_effort_accepts_supported_strings(effort):
     assert isinstance(settings.openai_reasoning_effort, str)
 
 
+def test_llm_execution_limit_defaults():
+    settings = Settings(_env_file=None)
+
+    assert settings.openai_timeout_seconds == 60
+    assert settings.openai_max_retries == 0
+    assert settings.llm_max_output_tokens == 4096
+    assert settings.llm_deadline_seconds == 90
+
+
+def test_llm_execution_limits_from_environment(monkeypatch):
+    monkeypatch.setenv("OPENAI_TIMEOUT_SECONDS", "12")
+    monkeypatch.setenv("OPENAI_MAX_RETRIES", "3")
+    monkeypatch.setenv("LLM_MAX_OUTPUT_TOKENS", "512")
+    monkeypatch.setenv("LLM_DEADLINE_SECONDS", "25")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.openai_timeout_seconds == 12
+    assert settings.openai_max_retries == 3
+    assert settings.llm_max_output_tokens == 512
+    assert settings.llm_deadline_seconds == 25
+
+
+@pytest.mark.parametrize(
+    "field", ["openai_timeout_seconds", "llm_max_output_tokens", "llm_deadline_seconds"]
+)
+@pytest.mark.parametrize("value", [0, -1])
+def test_llm_execution_limits_require_positive_values(field, value):
+    with pytest.raises(ValidationError) as error:
+        Settings(_env_file=None, **{field: value})
+
+    (detail,) = error.value.errors()
+    assert detail["loc"] == (field,)
+    assert detail["type"] == "greater_than"
+
+
+def test_openai_max_retries_rejects_negative_counts():
+    with pytest.raises(ValidationError) as error:
+        Settings(_env_file=None, openai_max_retries=-1)
+
+    (detail,) = error.value.errors()
+    assert detail["loc"] == ("openai_max_retries",)
+    assert detail["type"] == "greater_than_equal"
+
+
+def test_openai_max_retries_accepts_zero():
+    assert Settings(_env_file=None, openai_max_retries=0).openai_max_retries == 0
+
+
 def test_legacy_model_accepts_explicit_none_reasoning_effort():
     settings = Settings(
         _env_file=None, openai_model="gpt-4.1-mini", openai_reasoning_effort=None

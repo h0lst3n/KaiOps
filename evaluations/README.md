@@ -305,9 +305,33 @@ The fixed-pattern detector recognizes selected private-key markers, Bearer autho
 
 One live execution per case leaves variability unmeasured, even with the same prompt and model configuration. The review cannot establish causation or statistical significance.
 
+## Baseline E11
+
+The [E11 baseline](baselines/epics/e11/) records one live run per case with GPT-6 Luna, reasoning effort `low`, a 4,096-token output budget, and no temperature parameter. The SDK used a 60-second transport timeout and zero retries. The application applied a provider-independent 90-second asynchronous deadline to generation. No deadline expired and no SDK timeout occurred. Either timeout maps to HTTP 504 `LLM_TIMEOUT`. Local cancellation leaves remote inference termination unconfirmed. The separate regression suite passed all 631 tests.
+
+| Metric | E10 | E11 |
+|---|---:|---:|
+| Qualitative score | 133/150 (88.67%) | 139/150 (92.67%) |
+| HTTP success | 5/5 | 5/5 |
+| Mean client HTTP latency | 13.499 s | 16.255 s |
+| Input tokens | 18,070 | 18,070 |
+| Output tokens | 12,137 | 12,990 |
+| Reasoning tokens included in output | 897 | 664 |
+| Exact excerpt matches | 35/35 | 37/37 |
+| Sources cited | 35/35 | 35/35 |
+
+The single, non-blinded, AI-assisted review recorded a difference of +6 points (+4.00 percentage points) using the existing rubric.
+
+- **B01 and B02.** The mitigation recommendations are generic.
+- **B03.** The hypothesis does little to distinguish between plausible causes.
+- **B04.** The treatment of contradictory evidence and the severity assessment remain ambiguous.
+- **B05.** The alternative hypothesis is abstract, and the proposed actions overlap.
+
+The system prompt and structured output schema hashes match E10. One run per scenario leaves response variability unmeasured. The observed quality and latency differences cannot be attributed causally to E11.
+
 ## E12 evaluation backlog
 
-- Repeat benchmark runs and measure response variability with identical fixtures, prompt, and model configuration.
+- Repeat each scenario with identical fixtures, prompt, schema, and model configuration. Measure run-to-run variability in quality scores, latency, and token usage.
 - Expand labeled DLP fixtures with sensitive and benign examples, and measure detection precision and recall.
 - Measure security detection precision and recall on an expanded labeled dataset, including sensitive data exposure, suspicious activity, and other findings.
 - Evaluate potential excessive conservatism across controlled runs. Mitigation counts were 2 in E07, 3 in E08, and 0 in E09.

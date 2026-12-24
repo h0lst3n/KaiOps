@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from openai import AsyncOpenAI
 
 from engineering_ops_agent import lifespan as lifespan_module
-from engineering_ops_agent.config import Settings
+from engineering_ops_agent.config import Settings, get_settings
 from engineering_ops_agent.llm.protocols import LLMProvider
 from engineering_ops_agent.services.incident_service import IncidentService
 
@@ -19,6 +19,10 @@ def test_settings() -> Settings:
         openai_api_key="test-key",
         openai_model="test-model",
         openai_reasoning_effort=None,
+        openai_timeout_seconds=17,
+        openai_max_retries=2,
+        llm_max_output_tokens=256,
+        llm_deadline_seconds=7,
     )
 
 
@@ -29,6 +33,7 @@ def app(test_settings: Settings, monkeypatch: pytest.MonkeyPatch) -> FastAPI:
         from engineering_ops_agent.main import app
 
     monkeypatch.setattr(lifespan_module, "get_settings", lambda: test_settings)
+    monkeypatch.setitem(app.dependency_overrides, get_settings, lambda: test_settings)
     return app
 
 

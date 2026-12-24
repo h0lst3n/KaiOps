@@ -63,6 +63,17 @@ For a legacy non-reasoning model, set `openai_reasoning_effort=None` when constr
 
 Both Luna configurations scored 141/150 in the migration review. The `low` run had lower observed end-to-end latency, used fewer output tokens, and cited all 35 sources. Each configuration ran once per case. See the [benchmark results and limitations](evaluations/README.md#gpt-6-luna-migration).
 
+### LLM execution limits
+
+| Environment variable | Default | Scope |
+|---|---:|---|
+| `LLM_MAX_OUTPUT_TOKENS` | 4096 | Output token budget passed through `LLMRequest.max_tokens` |
+| `OPENAI_TIMEOUT_SECONDS` | 60 | OpenAI SDK transport timeout in seconds |
+| `OPENAI_MAX_RETRIES` | 0 | Maximum SDK retries after the initial attempt |
+| `LLM_DEADLINE_SECONDS` | 90 | Application deadline in seconds for the entire asynchronous provider call |
+
+The provider-independent deadline covers the wait for generation, including any SDK retries. Prompt construction and response validation run outside it. A transport timeout or an expired application deadline returns HTTP 504 with `{"code":"LLM_TIMEOUT","message":"LLM provider request timed out"}`. Deadline expiry cancels the local wait. Remote inference may continue after cancellation.
+
 ## Run locally
 
 ```sh
@@ -173,7 +184,7 @@ The `IncidentResponse` contains the investigation and the source records it can 
 uv run --locked pytest
 ```
 
-The tests mock external SDK interactions and require no OpenAI credentials. GitHub Actions runs the suite on Python 3.12.
+The E11 regression suite passed all 631 tests. The tests mock external SDK interactions and require no OpenAI credentials. GitHub Actions runs the suite on Python 3.12. See the [E11 benchmark](evaluations/README.md#baseline-e11) for separate live measurements.
 
 In the [E05 benchmark](evaluations/README.md#baseline-e05), all five responses passed polarity validation. Applying the same check retrospectively to the E04 GPT-6 Luna `low` responses gave four passes. The E05 qualitative score was 138/150, compared with 141/150 for E04 `low`. The comparison used one execution per case and a non-blinded, AI-assisted review.
 
