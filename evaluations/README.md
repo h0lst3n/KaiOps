@@ -329,6 +329,68 @@ The single, non-blinded, AI-assisted review recorded a difference of +6 points (
 
 The system prompt and structured output schema hashes match E10. One run per scenario leaves response variability unmeasured. The observed quality and latency differences cannot be attributed causally to E11.
 
+## E12 deterministic evaluation
+
+Run the CLI from the repository root against an already running API. The target may call a live LLM once per case. The locked development dependencies include `httpx` for the runner and its HTTP tests.
+
+```sh
+uv run --locked python -m evaluations.runner --help
+uv run --locked python -m evaluations.runner
+```
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `--url` | `http://localhost:8000/api/v1/incidents/analyze` | Target for each POST |
+| `--cases-dir` | `evaluations/cases` | Input directory |
+| `--runs-dir` | `evaluations/runs` | Parent directory for run artifacts |
+| `--timeout` | `120.0` | Positive finite HTTP client timeout in seconds |
+
+The CLI owns the HTTP client and closes it after execution. It prints the case count, artifact directory, and outcome. Exit code 0 means every check passed, 1 means at least one check failed or was skipped, and 2 indicates an argument error. Help exits with 0 without starting a run. Unexpected execution and filesystem errors propagate.
+
+### Execution and checks
+
+1. The case loader reads top-level JSON files in filename order, validates each case and its incident request, checks the original JSON against the parsed payload, and rejects duplicate IDs.
+2. The runner records local Git metadata and a UTC start time. It sends the original request JSON as UTF-8 once per case, sequentially and without runner retries. HTTP and transport failures are recorded and execution continues.
+3. The evaluator checks each result and aggregates passed, failed, and skipped counts. It records the finish time before writing the run. The caller retains ownership of a client passed directly to `run_evaluation()`.
+
+| Check | Passing condition |
+|---|---|
+| `http_success` | HTTP 200 without a transport error |
+| `schema_valid` | A body that parses as `IncidentResponse` |
+| `request_identity_matches` | Service and environment match the request |
+| `original_sources_preserved` | Source IDs, types, content, and order match the original logs |
+| `investigation_valid` | The deterministic validator accepts the investigation against sources rebuilt from the original logs |
+
+An HTTP failure skips all four dependent checks. A missing, malformed, or schema-invalid body on HTTP 200 fails the schema check and skips the last three. After schema validation those three checks run independently. A skipped check is stored as `null` and counted separately from `false`. Each check's three counts sum to the case total.
+
+### Storage and reproducibility
+
+```text
+evaluations/runs/<run_id>/
+├── metadata.json
+├── summary.json
+└── cases/
+    ├── <case_id>.json
+    └── <case_id>.response.bin
+```
+
+The run ID combines a UTC timestamp and a six-character UUID prefix. Each case JSON records the start time, latency in milliseconds, HTTP status or transport category, check results, and a relative response filename. The binary file preserves the response bytes returned by the HTTP client, including zero-length bodies. An absent body has a null filename and no binary file.
+
+The dataset hash is SHA-256 over the ordered list of validated case models serialized as compact UTF-8 JSON with sorted keys. It includes the original request text and evaluation criteria. The Git SHA and dirty flag describe the local checkout at run start. Both are null if Git metadata is unavailable. The checkout SHA cannot identify the server build or capture uncommitted changes. The runner does not measure inference cost or record the server's model and prompt configuration.
+
+Keep generated runs local. Git ignores `evaluations/runs/` and the runner leaves fixtures in `evaluations/cases/`. Custom output directories require separate retention decisions. Existing run directories are protected against reuse. Writes are non-atomic, so a filesystem error can leave a partial run. Inspect completeness before using a run for review.
+
+### Observed local runs
+
+Both runs used B01–B05 in order. Their dataset hashes match the current fixtures. Both recorded a dirty checkout at `0483cf7835667348446638c451059748dce6a3b6`. Re-evaluating the saved results reproduced every case check and both summaries.
+
+| Run | HTTP outcome | HTTP checks | Each of the other four checks | Latency in ms (min / mean / median / max) |
+|---|---|---|---|---|
+| `20261226-201742-1314d2` | Five `connection_error` results | 5 failed | 5 skipped | 0.686 / 16.176 / 0.802 / 77.782 |
+| `20261226-201929-521646` | Five HTTP 200 responses | 5 passed | 5 passed | 7803.940 / 10334.738 / 9542.869 / 13197.703 |
+
+The first run recorded null HTTP statuses and response filenames, with no binary bodies. Its saved transport category identifies a connection failure but gives no underlying network or server diagnosis. The second run stored five relative response filenames and 52,514 bytes in total. The first run's timings measure failed connection attempts. The second run's timings cover complete HTTP requests. Neither run has a manual quality score. Semantic review remains necessary to assess grounding, causal reasoning, and operational usefulness.
+
 ## E12 evaluation backlog
 
 - Repeat each scenario with identical fixtures, prompt, schema, and model configuration. Measure run-to-run variability in quality scores, latency, and token usage.

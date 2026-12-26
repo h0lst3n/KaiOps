@@ -16,3 +16,7 @@ wheels/
 .envrc
 *.key
 *.pem
+
+# Local generated files
+
+/evaluations/runs/

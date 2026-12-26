@@ -188,6 +188,18 @@ The E11 regression suite passed all 631 tests. The tests mock external SDK inter
 
 In the [E05 benchmark](evaluations/README.md#baseline-e05), all five responses passed polarity validation. Applying the same check retrospectively to the E04 GPT-6 Luna `low` responses gave four passes. The E05 qualitative score was 138/150, compared with 141/150 for E04 `low`. The comparison used one execution per case and a non-blinded, AI-assisted review.
 
+## Deterministic evaluation
+
+The [evaluation runner](evaluations/README.md#e12-deterministic-evaluation) loads the five synthetic cases, sends each original request once in filename order, and checks HTTP success, response schema, request identity, source preservation, and investigation validity. It stores run metadata, a summary, and per-case results with response bytes under the Git-ignored `evaluations/runs/` directory.
+
+The runner uses `httpx` from the development dependencies installed by `uv sync --locked`. Start the target API and run this command from the repository root. Each case can trigger a live provider request.
+
+```sh
+uv run --locked python -m evaluations.runner
+```
+
+Use `--url`, `--cases-dir`, `--runs-dir`, and `--timeout` to override the defaults. The CLI exits with 0 when every check passes, 1 when any check fails or is skipped, and 2 for invalid arguments. Structural checks leave evidence interpretation, causal reasoning, and recommendation quality to reviewers.
+
 ## Current limitations and security
 
 Deterministic data loss prevention (DLP) looks for five private-key PEM-style opening markers, Bearer tokens in authorization headers, and assignments to recognized credential names such as `password`, `passwd`, `api_key`, `client_secret`, and `access_token`. The service checks the service name, description, and each log before constructing the request. A final egress guard checks the rendered user and system prompts independently before contacting the provider. A match blocks the request with HTTP 422 and `SENSITIVE_DATA_DETECTED`.
@@ -209,7 +221,7 @@ The E07 response contract requires `priority_rationale`, `inaction_risks`, and `
 ## Roadmap
 
 - Evaluate semantic confidence and empirical calibration, expand confidence-level coverage, and measure quality and inference cost across repeated runs. See the [E06 benchmark and E12 follow-up](evaluations/README.md#baseline-e06).
-- Add evaluation fixtures and telemetry for analysis quality, latency, and token use.
+- Expand evaluation fixtures and measure quality, latency, and token use across repeated runs.
 - Add more provider adapters and evaluate retry, fallback, and routing policies.
 - Retrieve relevant runbooks and past incidents, and explore GitHub integration and MCP tools.
 - Add human approval for operational actions and define deployment controls for authenticated environments.

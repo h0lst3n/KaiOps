@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added the E12 evaluation runner and CLI for sequential HTTP execution, five deterministic checks, and local run artifacts. The [evaluation guide](evaluations/README.md#e12-deterministic-evaluation) documents both observed runs and the distinction between deterministic checks and manual quality scores.
+- Added runner orchestration and CLI regression coverage and declared `httpx` as a development dependency alongside `httpx2`.
+
 - Added a configurable output budget (`LLM_MAX_OUTPUT_TOKENS`, default 4096), OpenAI SDK transport timeout (`OPENAI_TIMEOUT_SECONDS`, default 60), and retry limit (`OPENAI_MAX_RETRIES`, default 0).
 - Added a provider-independent asynchronous deadline (`LLM_DEADLINE_SECONDS`, default 90) around generation. Deadline expiry cancels the local operation, and remote inference may continue. Both SDK timeouts and deadline expiry use the existing HTTP 504 `LLM_TIMEOUT` contract.
 - All 631 regression tests passed. The [E11 benchmark](evaluations/README.md#baseline-e11) recorded 139/150 with no timeouts across five cases.
